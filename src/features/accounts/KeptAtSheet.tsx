@@ -22,8 +22,7 @@ const keyOf = (currency: string, accountId: string) => `${currency} ${accountId}
 
 /**
  * Where a savings account's money really is, each of its currencies on its own: a fixed amount at each of some everyday
- * accounts holding it, and the rest at one of them (or nowhere). Those accounts' balances on the Accounts page then
- * include it. Nothing is moved.
+ * accounts holding it. Those accounts' balances then include it; the rest stays with the savings account. Nothing is moved.
  */
 export default function KeptAtSheet({ account, onClose }: Props) {
   const { t } = useTranslation();
@@ -31,10 +30,8 @@ export default function KeptAtSheet({ account, onClose }: Props) {
   const { accountName } = useNames();
   const accounts = useAccounts() ?? [];
   const balances = useBalances();
-  // Amounts typed per currency and account, and per currency where the rest goes (missing = nowhere); filled from the
-  // account each time it opens.
+  // Amounts typed per currency and account; filled from the account each time it opens.
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [rest, setRest] = useState<Record<string, string>>({});
 
   const currencies = account ? currenciesOf(account) : [];
   const balanceOf = (cur: string) => (account ? balances?.get(account.id!)?.[cur] ?? 0 : 0);
@@ -47,9 +44,6 @@ export default function KeptAtSheet({ account, onClose }: Props) {
     if (!account) return;
     const main = account.currency;
     setTyped(Object.fromEntries((account.keptParts ?? []).map((p) => [keyOf(p.currency ?? main, p.accountId), String(p.amount)])));
-    // Before there was one per currency, a single account kept all of it.
-    const keptAt = account.keptAt;
-    setRest(account.keptRest ?? (keptAt ? Object.fromEntries(currenciesOf(account).map((c) => [c, keptAt])) : {}));
   };
 
   const save = async () => {
@@ -63,14 +57,8 @@ export default function KeptAtSheet({ account, onClose }: Props) {
         }))
         .filter((p) => p.amount > 0),
     );
-    const keptRest: Record<string, string> = Object.fromEntries(
-      currencies.flatMap((cur) => (holders(cur).some((a) => a.id === rest[cur]) ? [[cur, rest[cur]]] : [])),
-    );
-    await db.accounts.update(account.id!, {
-      keptParts: keptParts.length ? keptParts : undefined,
-      keptRest: Object.keys(keptRest).length ? keptRest : undefined,
-      keptAt: undefined,
-    });
+    // Also clears where the rest was kept, which is no longer set.
+    await db.accounts.update(account.id!, { keptParts: keptParts.length ? keptParts : undefined, keptRest: undefined, keptAt: undefined });
     onClose();
   };
 
@@ -107,22 +95,6 @@ export default function KeptAtSheet({ account, onClose }: Props) {
             ))}
             <div className={`b-keptsheet__left b-num ${left < 0 ? 'b-expense' : ''}`}>
               {left < 0 ? t('kept.tooMuch') : t('kept.left')} {amount(Math.abs(left), cur)}
-            </div>
-
-            <div className="b-section-title">{t('kept.rest')}</div>
-            <div className="b-pills b-pills--wrap">
-              <button className={!rest[cur] ? 'is-active' : ''} onClick={() => setRest((r) => ({ ...r, [cur]: '' }))}>
-                {t('kept.restNowhere')}
-              </button>
-              {list.map((a) => (
-                <button
-                  key={a.id}
-                  className={rest[cur] === a.id ? 'is-active' : ''}
-                  onClick={() => setRest((r) => ({ ...r, [cur]: a.id! }))}
-                >
-                  {accountName(a)}
-                </button>
-              ))}
             </div>
           </>
         )}

@@ -58,17 +58,14 @@ export interface Account extends Synced {
   archived?: boolean;
   order: number;
   createdAt: string;
-  /**
-   * Savings accounts only: the everyday account the money is kept at (e.g. a bank), or with `keptParts` the one keeping
-   * what the parts leave. That account then shows it in its balance on the Accounts page; nothing is moved or counted twice.
-   */
+  /** No longer used: the everyday account that kept all (or the rest) of a savings account. Cleared on save. */
   keptAt?: string;
-  /** Savings accounts only: fixed amounts, each in one of the account's currencies, kept at other everyday accounts. */
-  keptParts?: KeptPart[];
   /**
-   * Savings accounts only: per currency, the everyday account keeping what the parts leave in it. When set it replaces
-   * `keptAt`; a currency missing from it stays with the savings account.
+   * Savings accounts only: fixed amounts, each in one of the account's currencies, kept at other everyday accounts.
+   * Those accounts then show them in their balance; nothing is moved or counted twice. The rest stays with the account.
    */
+  keptParts?: KeptPart[];
+  /** No longer used: per currency, the everyday account that kept what the parts left. Cleared on save. */
   keptRest?: Record<string, string>;
   /** Set only on a 'card' account that is a credit card; a card without it is a debit card. */
   credit?: CreditCard;
