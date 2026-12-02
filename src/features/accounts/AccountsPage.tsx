@@ -9,6 +9,7 @@ import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { useAccounts, useBalances, useCardStatuses, useNames } from '@/core/db/hooks';
 import { isCreditCard, type CardStatus } from '@/core/utils/creditCard';
 import { addAmounts, currenciesOf, groupOf, linesOf, roundTo } from '@/core/utils/currency';
+import { keptAtOf, keptIn, shownAmounts } from '@/core/utils/keptAt';
 import { accountSections, splitMainAccounts } from '@/core/utils/defaultAccount';
 import { assetsAndDebts } from '@/core/utils/finances';
 import AppHeader from '@/shared/components/AppHeader';
@@ -75,9 +76,13 @@ export default function AccountsPage() {
     ));
   };
 
-  /** An account's balance in its own currency: added up (Sum) or one line per currency (Split). */
+  /**
+   * An account's balance in its own currency: added up (Sum) or one line per currency (Split). An everyday account
+   * includes the savings kept at it, so it matches the bank.
+   */
+  const shown = (a: Account) => shownAmounts(a, all, balances);
   const accountLines = (a: Account): [string, number][] => {
-    const lines = linesOf(a, balances?.get(a.id!));
+    const lines = linesOf(a, shown(a));
     const summed = conv.sum(Object.fromEntries(lines), a.currency);
     return !split && summed.missing.length === 0 ? [[a.currency, summed.value]] : lines;
   };
@@ -89,13 +94,25 @@ export default function AccountsPage() {
     const credit = isCreditCard(a);
     const status = credit ? cardStatuses?.get(a.id!) : undefined;
     const kind = groupOf(a) === 'debt' ? '' : credit ? t('cards.credit') : t(`accountType.${a.type}`);
-    const sub = [kind, a.currency2 ? `${a.currency} + ${a.currency2}` : '', cardNote(status)].filter(Boolean).join(' · ');
+    const keeper = keptAtOf(a, all);
+    const sub = [kind, a.currency2 ? `${a.currency} + ${a.currency2}` : '', cardNote(status), keeper ? t('accounts.keptAtRow', { name: accountName(keeper) }) : '']
+      .filter(Boolean)
+      .join(' · ');
+    const kept = keptIn(a, all);
+    const keptSum = conv.sum(addAmounts(kept.map((k) => balances?.get(k.id!))), a.currency);
+    const keptNames = kept.map(accountName).join(', ');
+    const keptLine = !kept.length
+      ? ''
+      : keptSum.missing.length
+        ? t('accounts.includesKeptNoAmount', { names: keptNames })
+        : t('accounts.includesKept', { amount: `${a.currency} ${money.plain(keptSum.value, a.currency)}`, names: keptNames });
     const content = (
       <>
         <Avatar icon={a.icon} color={a.color} square />
         <div className="b-row__main">
           <div className="b-row__title">{accountName(a)}</div>
           {sub && <div className="b-row__sub">{sub}</div>}
+          {keptLine && <div className="b-row__sub b-row__sub--wrap">{keptLine}</div>}
         </div>
         <div className={`b-row__amount b-num ${color}`}>
           <MoneyText currency={cur} text={money.plain(tone ? Math.abs(bal) : bal, cur)} />
@@ -173,7 +190,8 @@ export default function AccountsPage() {
   const savings = inGroup('savings');
   const multiCurrency = all.some((a) => a.currency !== conv.base || a.currency2);
   const firstDual = all.find((a) => currenciesOf(a).length > 1);
-  const amountsOf = (list: Account[]) => addAmounts(list.map((a) => balances?.get(a.id!)));
+  // Totals add up the rows as shown, so an everyday account's total includes the savings kept at it.
+  const amountsOf = (list: Account[]) => addAmounts(list.map(shown));
 
   // ── Debts tab: each debt account's balance in its own currency decides who owes whom ──
   const debts = inGroup('debt').map((a) => {
