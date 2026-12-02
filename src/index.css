@@ -2028,6 +2028,22 @@ ion-popover.b-popmenu { --width: 230px; }
 
 .b-smscard__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .b-smscard__btns .b-btn { height: 38px; font-size: 13.5px; }
+.b-smscard__btns--three { grid-template-columns: 1fr 1fr 1fr; }
+
+/* A text that looks already added: what it matches, above Link */
+.b-smscard__match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ion-color-primary) 10%, var(--b-surface));
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.b-smscard__match ion-icon { flex: none; font-size: 16px; }
 
 /* Scan period options */
 .b-scanopt {
