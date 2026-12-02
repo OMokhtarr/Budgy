@@ -10,6 +10,32 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 10) — 2026-12-02
+
+**Release name:** `10 (1.0)`
+
+Category currencies, taking money back off a purchase, and recording a changed account balance (#66, #67). Built with
+the same `.env.local` as build 9 (`VITE_PRO_GATE=test`), so the notes don't mention Budgy Pro.
+
+```
+<en-US>
+• A category can have its own currency, like USD for a subscription; its budget and total show in it
+• Got money back for a purchase? On the income or its bank text, tap Take off a purchase to lower what you spent
+• Cashback that arrives in a bank text is now read as money in
+• Changing an account's balance asks whether to add the difference as a transaction or fix the starting balance
+• If an entry is saved to an account hidden from Transactions, Budgy says so and can show it
+</en-US>
+<ar>
+• يمكن أن يكون للفئة عملتها الخاصة، مثل الدولار لاشتراك، وتظهر ميزانيتها ومجموعها بها
+• استرددت مالًا عن عملية شراء؟ في الدخل أو رسالة البنك الخاصة به، اضغط "خصمها من مشتريات" ليقلّ ما أنفقته
+• الكاش باك الذي يصل في رسالة البنك يُقرأ الآن كمبلغ وارد
+• عند تغيير رصيد حساب يسألك Budgy: إضافة الفرق كمعاملة أم تصحيح الرصيد الافتتاحي
+• إذا حُفظت معاملة في حساب مخفي من المعاملات، يخبرك Budgy ويمكنه إظهاره
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 9) — 2026-12-02
 
 **Release name:** `9 (1.0)`
