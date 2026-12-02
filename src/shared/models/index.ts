@@ -50,6 +50,11 @@ export interface Account extends Synced {
   archived?: boolean;
   order: number;
   createdAt: string;
+  /**
+   * Savings accounts only: the everyday account the money is kept at (e.g. a bank). That account then shows it in its
+   * balance on the Accounts page; nothing is moved or counted twice.
+   */
+  keptAt?: string;
   /** Set only on a 'card' account that is a credit card; a card without it is a debit card. */
   credit?: CreditCard;
 }
