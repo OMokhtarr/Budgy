@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'r
 import { IonIcon, useIonToast } from '@ionic/react';
 import { albumsOutline, checkmarkCircle, ellipseOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useConverter, useLocale, useMoney } from '@/core/contexts/SettingsContext';
 import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { useRequirePro } from '@/core/pro/useRequirePro';
@@ -14,7 +15,8 @@ import InstalmentSheet, { instalmentChipLabel, type InstalmentChoice } from '@/f
 import { useLongPress } from '@/shared/hooks/useLongPress';
 import { iconFor } from '@/shared/icons';
 import type { Account, Category, SmsPending } from '@/shared/models';
-import { flowOf, importText, resolveImported, resolveSkipped, skipDuplicate } from './learning';
+import { findTextMatch, instalmentMatchMessage } from './duplicate';
+import { flowOf, importText, linkDuplicate, resolveImported, resolveSkipped } from './learning';
 import { canInstalText, cardDraft, type CardChoice } from './review';
 import { useDuplicatePrompt } from './useDuplicatePrompt';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
@@ -90,11 +92,31 @@ export default function SmsItemCard(props: Props) {
     }
   };
 
-  const confirm = run(async () => {
+  // What the text looks already saved as, shown on the card before Confirm. Not looked for with a person picked: lending
+  // and being paid back are transfers, which a hand-entered match can't be.
+  const match = useLiveQuery(
+    () => (understood && !choice.personId ? findTextMatch(item, choice.accountId) : undefined),
+    [item, understood, choice.accountId, choice.personId],
+  );
+  const matchCategory = match && categories.find((c) => c.id === match.tx.categoryId);
+  const matchLine = !match
+    ? undefined
+    : match.kind === 'instalment'
+      ? instalmentMatchMessage(t, match.tx, matchCategory && categoryName(matchCategory))
+      : t('sms.alreadyAdded', {
+          // With no account picked yet, it says which account it was found on (Link teaches the sender that account).
+          name: [
+            matchCategory ? categoryName(matchCategory) : match.tx.note?.trim() || undefined,
+            choice.accountId ? undefined : accountName(accounts.find((a) => a.id === match.tx.accountId)),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          time: new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(match.tx.date)),
+        });
+
+  /** Saves the text as its own transaction (as instalments when it has a plan), learns from it, and drops it. */
+  const save = async () => {
     if (!draft) return;
-    const { choice: answer, match } = await askDuplicate(draft);
-    if (answer === 'cancel') return;
-    if (answer === 'skip') return skipDuplicate(item, match);
     if (instal && account) {
       const feeNote = t('instalments.feeNote', { name: item.merchant || categoryName(category) });
       // Saved once even if learning fails and Confirm is tapped again: the plan keeps the text's fingerprint.
@@ -102,7 +124,19 @@ export default function SmsItemCard(props: Props) {
       return resolveImported(item, saved);
     }
     await importText(item, buildTxRecord(draft));
+  };
+
+  const confirm = run(async () => {
+    if (!draft) return;
+    const { choice: answer, match: found } = await askDuplicate(draft);
+    if (answer === 'cancel') return;
+    if (answer === 'skip') return linkDuplicate(item, found);
+    await save();
   });
+
+  // On a card that already shows its match, the user has seen it: Add as new doesn't ask again.
+  const addAsNew = run(save);
+  const link = run(() => linkDuplicate(item, match));
 
   // Bank texts are Pro: without it, Confirm and Fill in open the paywall first. Dismiss stays free.
   const requirePro = useRequirePro();
@@ -134,7 +168,7 @@ export default function SmsItemCard(props: Props) {
       ),
       // The transaction is saved by then; trying again from the card won't save it twice.
       onSaved: (tx) => void resolveImported(item, tx).catch(failed),
-      onSkipped: (match) => void skipDuplicate(item, match).catch(failed),
+      onSkipped: (match) => void linkDuplicate(item, match).catch(failed),
     });
   };
 
@@ -219,12 +253,30 @@ export default function SmsItemCard(props: Props) {
           </>
         )}
 
+        {!selecting && match && matchLine && (
+          <p className="b-smscard__match">
+            {match.kind === 'manual' && matchCategory && (
+              <IonIcon icon={iconFor(matchCategory.icon)} style={{ color: matchCategory.color }} />
+            )}
+            <span>{matchLine}</span>
+          </p>
+        )}
+
         {!selecting && (
-          <div className="b-smscard__btns">
+          <div className={`b-smscard__btns ${match ? 'b-smscard__btns--three' : ''}`}>
             <button className="b-btn b-btn--muted" onClick={only(() => void dismiss())} disabled={busy}>
               {t('sms.dismiss')}
             </button>
-            {understood ? (
+            {match ? (
+              <>
+                <button className="b-btn b-btn--muted" onClick={only(() => void requirePro(addAsNew))} disabled={busy || !draft}>
+                  {t('sms.addAsNew')}
+                </button>
+                <button className="b-btn b-btn--primary" onClick={only(() => void requirePro(link))} disabled={busy}>
+                  {t('sms.link')}
+                </button>
+              </>
+            ) : understood ? (
               <button className="b-btn b-btn--primary" onClick={only(() => void requirePro(confirm))} disabled={busy || !draft}>
                 {t('sms.confirm')}
               </button>

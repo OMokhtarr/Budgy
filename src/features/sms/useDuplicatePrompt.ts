@@ -5,17 +5,17 @@ import { db } from '@/core/db/db';
 import { useNames } from '@/core/db/hooks';
 import { findDuplicate, instalmentMatchMessage, type DupeQuery, type Duplicate } from './duplicate';
 
-/** "Keep both", "Skip", or the alert closed without a choice (save nothing, change nothing). */
+/** "Add as new" (keep), "Link" (skip), or the alert closed without a choice (save nothing, change nothing). */
 export type DuplicateChoice = 'keep' | 'skip' | 'cancel';
 
-/** The user's answer, with what the text matched (for "Skip" to link a text to the instalment it is). */
+/** The user's answer, with what the text matched (for "Link" to link the text to it). */
 export interface DuplicateAnswer {
   choice: DuplicateChoice;
   match?: Duplicate;
 }
 
 /**
- * Resolves 'keep' when there's no duplicate or the user keeps both, 'skip' when they skip, and 'cancel'
+ * Resolves 'keep' when there's no duplicate or the user adds it as new, 'skip' when they link it, and 'cancel'
  * when they close the alert without choosing. A text that matches a planned instalment is asked about by name.
  */
 export function useDuplicatePrompt(): (d: DupeQuery) => Promise<DuplicateAnswer> {
@@ -36,8 +36,8 @@ export function useDuplicatePrompt(): (d: DupeQuery) => Promise<DuplicateAnswer>
           header: t(instalment ? 'sms.instalmentMatchTitle' : 'sms.duplicateTitle'),
           message,
           buttons: [
-            { text: t(instalment ? 'sms.alreadyRecorded' : 'sms.skip'), role: 'skip' },
-            { text: t(instalment ? 'sms.addAnyway' : 'sms.keepBoth'), role: 'keep' },
+            { text: t(instalment ? 'sms.alreadyRecorded' : 'sms.link'), role: 'skip' },
+            { text: t(instalment ? 'sms.addAnyway' : 'sms.addAsNew'), role: 'keep' },
           ],
           onDidDismiss: (e) => {
             const role = e.detail.role;

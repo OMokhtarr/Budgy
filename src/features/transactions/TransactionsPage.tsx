@@ -14,6 +14,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { usePeriod } from '@/core/contexts/PeriodContext';
 import { useConverter, useLocale, useMoney } from '@/core/contexts/SettingsContext';
 import RecurringReminders from '@/features/recurring/RecurringReminders';
+import { useRecurring } from '@/features/recurring/hooks';
 import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { useAccountFilter, useFilteredTransactionsInRange } from '@/core/contexts/AccountFilterContext';
 import { spentOnTile } from '@/core/utils/accountTiles';
@@ -339,8 +340,11 @@ export default function TransactionsPage() {
     return <Avatar icon={cat?.icon ?? 'other'} color={cat?.color ?? '#64748b'} />;
   };
 
+  // The repeat sign shows only while the recurring transaction still repeats: one that was stopped leaves none.
+  const repeating = useRecurring();
+  const repeatingIds = useMemo(() => new Set(repeating?.map((r) => r.id)), [repeating]);
   const repeatIcon = (x: Transaction) =>
-    x.recurringId && <IonIcon className="b-row__link" icon={repeatOutline} aria-label={t('transactions.recurring')} />;
+    x.recurringId && repeatingIds.has(x.recurringId) && <IonIcon className="b-row__link" icon={repeatOutline} aria-label={t('transactions.recurring')} />;
 
   /** One transaction's row; `withDate` adds its date for lists not split by day. */
   const txRow = (x: Transaction, withDate = false) => {

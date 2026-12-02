@@ -1,8 +1,8 @@
 import '@/test/setup-db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BudgyDB } from '@/core/db/db';
-import type { Account, Transaction } from '@/shared/models';
-import { findDuplicate, findInstalmentMatch, findManualDuplicate, instalmentMatchMessage } from './duplicate';
+import type { Account, SmsPending, Transaction } from '@/shared/models';
+import { findDuplicate, findInstalmentMatch, findManualDuplicate, findTextMatch, instalmentMatchMessage } from './duplicate';
 
 const database = new BudgyDB('t-duplicate');
 
@@ -122,5 +122,44 @@ describe('instalmentMatchMessage', () => {
   it('leaves the name out when there is none', () => {
     expect(instalmentMatchMessage(t, row(''), undefined)).toBe('sms.instalmentMatchBodyNoName:{"n":4,"of":12}');
     expect(instalmentMatchMessage(t, row(), '')).toBe('sms.instalmentMatchBodyNoName:{"n":4,"of":12}');
+  });
+});
+
+describe('findTextMatch', () => {
+  const sms = (over: Partial<SmsPending> = {}): SmsPending => ({
+    fingerprint: 'fp', smsId: '1', address: 'CIB', date: at(10, 15), body: 'x', status: 'understood',
+    amount: 450, currency: 'EGP', direction: 'out', ...over,
+  });
+
+  beforeEach(async () => {
+    await database.transactions.clear();
+    await database.accounts.clear();
+  });
+
+  it('finds a match on the card’s account', async () => {
+    await add('t1', { date: at(18, 0) });
+    expect(await findTextMatch(sms(), 'acc', database)).toMatchObject({ kind: 'manual', tx: { id: 't1' } });
+    expect(await findTextMatch(sms(), 'acc2', database)).toBeUndefined();
+  });
+
+  it('with no account picked, finds the one match on any account', async () => {
+    await add('t1', { accountId: 'bank' });
+    expect(await findTextMatch(sms(), undefined, database)).toMatchObject({ kind: 'manual', tx: { id: 't1' } });
+  });
+
+  it('with no account picked, shows nothing when two accounts match', async () => {
+    await add('t1', { accountId: 'bank' });
+    await add('t2', { accountId: 'wallet' });
+    expect(await findTextMatch(sms(), undefined, database)).toBeUndefined();
+  });
+
+  it('matches money in against income only', async () => {
+    await add('t1');
+    expect(await findTextMatch(sms({ direction: 'in' }), 'acc', database)).toBeUndefined();
+  });
+
+  it('finds nothing for a text it couldn’t read', async () => {
+    await add('t1');
+    expect(await findTextMatch(sms({ status: 'unreadable', amount: undefined }), 'acc', database)).toBeUndefined();
   });
 });

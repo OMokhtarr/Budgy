@@ -21,7 +21,7 @@ import { actionsFor, duplicatesOf, importMany } from './batch';
 import { useLearned, usePendingSms } from './hooks';
 import CombineSheet from './CombineSheet';
 import { combineFlow, combineTexts, defaultNote, takeOff, type TextPart } from './grouping';
-import { flowOf, skipDuplicate, suggestFor } from './learning';
+import { flowOf, linkDuplicate, suggestFor } from './learning';
 import PickerSheet, { type PickerItem, type PickerSection } from './PickerSheet';
 import PurchasePickerSheet from './PurchasePickerSheet';
 import { addPerson, canInstalText, cardDraft, choiceOf, isPerson, usablePick, withPick, type CardChoice, type CardPick } from './review';
@@ -216,7 +216,7 @@ export default function SmsReviewPage() {
         const answer = await askDuplicates(dupes.size);
         if (answer === 'cancel') return;
         if (answer === 'skip') {
-          await Promise.all(complete.filter(({ item }) => dupes.has(item.fingerprint)).map(({ item }) => skipDuplicate(item, dupes.get(item.fingerprint))));
+          await Promise.all(complete.filter(({ item }) => dupes.has(item.fingerprint)).map(({ item }) => linkDuplicate(item, dupes.get(item.fingerprint))));
           toSave = complete.filter(({ item }) => !dupes.has(item.fingerprint));
         }
       }

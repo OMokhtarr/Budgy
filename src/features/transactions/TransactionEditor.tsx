@@ -392,23 +392,41 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
     if (saved) init.onSaved?.(saved);
   };
 
+  /** "Stop repeating?": stops the recurring transaction (the ones already added stay), then runs `after`. */
+  const askStop = (id: string, after?: () => void) =>
+    presentAlert({
+      header: t('recurring.stopTitle'),
+      message: t('recurring.stopMessage'),
+      buttons: [
+        { text: t('common.cancel'), role: 'cancel' },
+        {
+          text: t('recurring.stop'),
+          role: 'destructive',
+          handler: async () => {
+            await stopRecurring(id);
+            after?.();
+          },
+        },
+      ],
+    });
+
   const remove = () => {
     if (due) {
       void skipOccurrence(due.r, due.day);
       onClose();
       return;
     }
+    if (editingRule) return void askStop(editingRule.id!, onClose);
     presentAlert({
-      header: t(editingRule ? 'recurring.stopTitle' : 'editor.deleteTitle'),
-      message: t(editingRule ? 'recurring.stopMessage' : 'editor.deleteMessage'),
+      header: t('editor.deleteTitle'),
+      message: t('editor.deleteMessage'),
       buttons: [
         { text: t('common.cancel'), role: 'cancel' },
         {
-          text: t(editingRule ? 'recurring.stop' : 'common.delete'),
+          text: t('common.delete'),
           role: 'destructive',
           handler: async () => {
-            if (editingRule) await stopRecurring(editingRule.id!);
-            else if (tx?.id != null) await softDelete(db.transactions, [tx.id]);
+            if (tx?.id != null) await softDelete(db.transactions, [tx.id]);
             onClose();
           },
         },
@@ -416,15 +434,33 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
     });
   };
 
-  /** How often it repeats; on a transaction added from a recurring one, opens that instead. */
+  /**
+   * How often it repeats. On a transaction added from a recurring one: stop that one, or open it to change it; the
+   * transaction stays as it is either way.
+   */
   const pickRepeat = () => {
-    if (linkedRule) return openRule(linkedRule);
+    if (linkedRule) {
+      void presentSheet({
+        header: t(`recurring.every.${repeatOf(linkedRule)}`),
+        buttons: [
+          { text: t('recurring.never'), handler: () => void askStop(linkedRule.id!) },
+          { text: t('recurring.editRepeat'), handler: () => openRule(linkedRule) },
+          { text: t('common.cancel'), role: 'cancel' },
+        ],
+      });
+      return;
+    }
     const names = Object.keys(REPEATS) as RepeatName[];
+    // A recurring transaction being made has nothing to stop yet; one being edited stops (and its editor closes).
+    const never = editingRule
+      ? [{ text: t('recurring.never'), handler: () => void askStop(editingRule.id!, onClose) }]
+      : ruleMode
+        ? []
+        : [{ text: t('recurring.never'), cssClass: repeat ? undefined : 'is-on', handler: () => setRepeat(null) }];
     void presentSheet({
       header: t('recurring.repeat'),
       buttons: [
-        // A recurring transaction stops from its delete button instead.
-        ...(ruleMode ? [] : [{ text: t('recurring.never'), cssClass: repeat ? undefined : 'is-on', handler: () => setRepeat(null) }]),
+        ...never,
         ...names.map((n) => ({ text: t(`recurring.every.${n}`), cssClass: repeat === n ? 'is-on' : undefined, handler: () => setRepeat(n) })),
         { text: t('common.cancel'), role: 'cancel' },
       ],
