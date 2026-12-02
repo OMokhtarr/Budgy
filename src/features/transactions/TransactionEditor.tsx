@@ -38,6 +38,7 @@ import { useRateFor } from '@/features/recurring/hooks';
 import { useOpenRecurring } from '@/features/recurring/useOpenRecurring';
 import { cashFeeFor, isCashWithdrawal, isCreditCard } from '@/core/utils/creditCard';
 import { hiddenUntilItsDay } from '@/core/utils/future';
+import { shownAmounts } from '@/core/utils/keptAt';
 import { cashFeeToSave, saveWithCashFee } from '@/features/accounts/card/cashFee';
 import { convertToPlan, createPlan, toPlanOptions } from '@/features/accounts/card/instalments';
 import InstalmentSheet, { instalmentChipLabel, type InstalmentChoice } from './InstalmentSheet';
@@ -775,7 +776,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
                       name={accountName(a)}
                       icon={a.icon}
                       color={a.color}
-                      amount={money.compact(balances?.get(a.id!)?.[a.currency] ?? 0)}
+                      amount={money.compact(shownAmounts(a, accounts ?? [], balances)[a.currency] ?? 0)}
                       selected={a.id === selectedAccountId}
                       muted={type === 'transfer' && picking === 'to' && a.id === accountId && !a.currency2}
                       onClick={() => pickAccount(a.id!)}

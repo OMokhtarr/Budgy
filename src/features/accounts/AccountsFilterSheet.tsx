@@ -11,7 +11,7 @@ import { currenciesOf, groupOf } from '@/core/utils/currency';
 import { filterIcon, iconFor } from '@/shared/icons';
 import MoneyText from '@/shared/components/MoneyText';
 import type { Account, AccountGroup } from '@/shared/models';
-import { canPlace } from '@/core/utils/keptAt';
+import { canPlace, shownAmounts } from '@/core/utils/keptAt';
 import KeptAtSheet from './KeptAtSheet';
 
 const GROUPS: AccountGroup[] = ['regular', 'savings', 'debt'];
@@ -42,6 +42,9 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
     onClose();
   };
 
+  // A bank's balance includes the savings kept at it, as on the Accounts page.
+  const shown = (a: Account) => shownAmounts(a, accounts ?? [], balances);
+
   // A balance line for each currency the account holds; a savings account or investment also says where it's kept.
   const chip = (a: Account) =>
     canPlace(a) ? (
@@ -66,7 +69,7 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
       <span className="b-acchip__text">
         <strong>{accountName(a)}</strong>
         {currenciesOf(a).map((c) => (
-          <MoneyText key={c} currency={c} text={money.plain(balances?.get(a.id!)?.[c] ?? 0, c)} />
+          <MoneyText key={c} currency={c} text={money.plain(shown(a)[c] ?? 0, c)} />
         ))}
       </span>
     </button>
