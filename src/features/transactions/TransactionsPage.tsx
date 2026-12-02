@@ -33,6 +33,7 @@ import Avatar from '@/shared/components/Avatar';
 import MoneyText from '@/shared/components/MoneyText';
 import { deleteMany, moveToAccount, moveToCategory, moveToDay } from './bulk';
 import GroupSheet from './GroupSheet';
+import { useRequirePro } from '@/core/pro/useRequirePro';
 import { foldGroups, moneyBackTotals, type ListEntry, type MoneyBackTotals } from './groups';
 import { accountSections, shownArrangement, type Arrangement } from './sections';
 import type { Transaction } from '@/shared/models';
@@ -87,6 +88,7 @@ export default function TransactionsPage() {
   const [filter, setFilter] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [moreEvent, setMoreEvent] = useState<Event | undefined>();
+  const requirePro = useRequirePro();
   const [dateOpen, setDateOpen] = useState(false);
   const selecting = selected.size > 0;
   // While picking transactions, a stray swipe shouldn't change the month and drop the selection.
@@ -158,6 +160,12 @@ export default function TransactionsPage() {
   }, [view, filtered, conv, netOf]);
   const shortDate = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale]);
   const chosen = useMemo(() => filtered.filter((x) => selected.has(x.id!)), [filtered, selected]);
+  // One purchase picked: money can be taken off it from the menu, as from its editor.
+  const backOn = chosen.length === 1 && chosen[0].type === 'expense' && !chosen[0].instalment ? chosen[0] : undefined;
+  const addBack = (purchase: Transaction) => {
+    setSelected(new Set());
+    void requirePro(() => openEditor({ takeOffFrom: purchase }));
+  };
 
   // Each day's entries: transactions, and the rows of a group in view folded into one (on its first row's day).
   const days = useMemo(() => {
@@ -676,6 +684,11 @@ export default function TransactionsPage() {
           <IonItem button detail={false} onClick={() => { setMoreEvent(undefined); changeCategory(); }}>
             {t('transactions.changeCategory')}
           </IonItem>
+          {backOn && (
+            <IonItem button detail={false} onClick={() => { setMoreEvent(undefined); addBack(backOn); }}>
+              {t('editor.addMoneyBack')}
+            </IonItem>
+          )}
         </IonList>
       </IonPopover>
 
