@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { IonDatetime, IonIcon, IonModal, useIonActionSheet, useIonAlert, useIonToast } from '@ionic/react';
 import {
-  albumsOutline, arrowForwardOutline, backspaceOutline, calendarOutline, checkmarkOutline, flashOutline, playSkipForwardOutline, receiptOutline,
+  albumsOutline, arrowForwardOutline, arrowUndoOutline, backspaceOutline, calendarOutline, checkmarkOutline, flashOutline, playSkipForwardOutline, receiptOutline,
   repeatOutline, trashOutline,
 } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
@@ -18,13 +18,14 @@ import { useConverter, useLocale, useMoney } from '@/core/contexts/SettingsConte
 import { currenciesOf, decimalsOf } from '@/core/utils/currency';
 import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import { formatRate, impliedRate, rateDirection, rateToSave, receivedAt } from '@/core/utils/txRate';
-import type { EditorInit } from '@/core/contexts/TxEditorContext';
+import { useTxEditor, type EditorInit } from '@/core/contexts/TxEditorContext';
 import type { Account, Category, Transaction, TxType } from '@/shared/models';
 import Bubble from '@/shared/components/Bubble';
 import { iconFor } from '@/shared/icons';
 import { useDuplicatePrompt } from '@/features/sms/useDuplicatePrompt';
 import { buildTxRecord, saveTx } from './txRecord';
 import { saveTakenOff } from './takeOff';
+import { moneyBackTotals } from './groups';
 import PurchasePickerSheet from '@/features/sms/PurchasePickerSheet';
 import { useRequirePro } from '@/core/pro/useRequirePro';
 import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
@@ -82,24 +83,26 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   const balances = useBalances();
 
   const tx = init.tx;
-  const [type, setType] = useState<TxType>(tx?.type ?? init.type ?? 'expense');
-  const [accountId, setAccountId] = useState<string | undefined>(tx?.accountId ?? init.accountId);
+  // Money back started from the purchase itself: it comes back to that purchase's account, in its currency.
+  const takeOffFrom = tx ? undefined : init.takeOffFrom;
+  const [type, setType] = useState<TxType>(tx?.type ?? (takeOffFrom ? 'income' : init.type) ?? 'expense');
+  const [accountId, setAccountId] = useState<string | undefined>(tx?.accountId ?? takeOffFrom?.accountId ?? init.accountId);
   const [toAccountId, setToAccountId] = useState<string | undefined>(tx?.toAccountId ?? init.toAccountId);
-  const [categoryId, setCategoryId] = useState<string | undefined>(tx?.categoryId ?? init.categoryId);
-  const [subcategoryId, setSubcategoryId] = useState<string | undefined>(tx?.subcategoryId ?? init.subcategoryId);
+  const [categoryId, setCategoryId] = useState<string | undefined>(tx?.categoryId ?? takeOffFrom?.categoryId ?? init.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState<string | undefined>(tx?.subcategoryId ?? takeOffFrom?.subcategoryId ?? init.subcategoryId);
   // Money back on a purchase: income in an expense category (see Transaction.moneyBack). Only income keeps it.
-  const [moneyBack, setMoneyBack] = useState(!!(tx?.moneyBack ?? init.moneyBack));
+  const [moneyBack, setMoneyBack] = useState(!!(tx?.moneyBack ?? (takeOffFrom != null || init.moneyBack)));
   // A grouped transaction's category belongs to its group, and is changed there, while the group has other rows.
-  const groupSize = useLiveQuery(async () => (tx?.groupId ? (await groupRows(tx.groupId)).length : 0), [tx?.groupId]);
-  const grouped = (groupSize ?? 0) > 1;
+  const groupList = useLiveQuery(async () => (tx?.groupId ? groupRows(tx.groupId) : []), [tx?.groupId]);
+  const grouped = (groupList?.length ?? 0) > 1;
   // A purchase this income is taken off (a reimbursement, a refund): it's saved as money back on it, in its group.
-  const [offTarget, setOffTarget] = useState<Transaction | undefined>();
+  const [offTarget, setOffTarget] = useState<Transaction | undefined>(takeOffFrom);
   const [offPickOpen, setOffPickOpen] = useState(false);
   const requirePro = useRequirePro();
   const { selected: filterSelected, inExpenses, setSelected: setFilterSelected } = useAccountFilter();
   const [expr, setExpr] = useState<string>(tx ? String(tx.amount) : init.amount ? String(init.amount) : '');
   // Currency the user picked for the amount, and for what arrives in a transfer.
-  const [curPick, setCurPick] = useState<string | undefined>(tx?.currency ?? init.currency);
+  const [curPick, setCurPick] = useState<string | undefined>(tx?.currency ?? takeOffFrom?.currency ?? init.currency);
   const [toCurPick, setToCurPick] = useState<string | undefined>(tx?.toCurrency ?? init.toCurrency);
   // Received amount of a cross-currency transfer. Follows the exchange rate until the user types it,
   // and `touchedPair` remembers which currency pair the typed value belongs to.
@@ -155,7 +158,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   const catCurrency = startsInCategoryCurrency ? allCats?.find((c) => c.id === categoryId)?.currency : undefined;
 
   // Follows the transaction type (and the category's currency) until an account is chosen on purpose.
-  const accountChosen = useRef(tx?.accountId != null || init.accountId != null);
+  const accountChosen = useRef(tx?.accountId != null || takeOffFrom != null || init.accountId != null);
   // Once moved to an account for a category's currency, it stays there (e.g. when the income becomes money back).
   const movedForCurrency = useRef(false);
   useEffect(() => {
@@ -197,7 +200,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   // All three types for a brand-new transaction from the + button or a bank text. A transfer stays a
   // transfer; an expense/income (new from a category, or being edited) offers just the types its category accepts.
   const fromBankText = !tx && init.smsFingerprint != null;
-  const byCategory = tx ? tx.type !== 'transfer' : init.categoryId != null && !fromBankText;
+  const byCategory = tx ? tx.type !== 'transfer' : (init.categoryId != null || takeOffFrom != null) && !fromBankText;
   const types: TxType[] =
     tx?.type === 'transfer' ? ['transfer']
     : !byCategory ? ['expense', 'income', 'transfer']
@@ -587,6 +590,11 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   // Income can be taken off a saved purchase; not one that repeats, or that's part of a group already.
   const canTakeOff = type === 'income' && !ruleMode && !due && !grouped && !tx?.recurringId;
   const offCategory = offTarget && allCats?.find((c) => c.id === offTarget.categoryId);
+  // A saved purchase can have money taken off it from here: a new money back on it opens in its place.
+  const openEditor = useTxEditor();
+  const canAddBack = tx?.id != null && tx.type === 'expense' && type === 'expense' && !ruleMode && !due && !tx.instalment;
+  const addBack = () => void requirePro(() => openEditor({ takeOffFrom: tx }));
+  const backTotals = canAddBack && groupList ? moneyBackTotals(groupList, conv) : undefined;
   const takeOffChip = () => {
     if (!offTarget) return void requirePro(() => setOffPickOpen(true));
     setOffTarget(undefined);
@@ -847,6 +855,12 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
               {offTarget ? t('editor.takenOffChip', { name: offTarget.note || categoryName(offCategory) }) : t('sms.takeOff')}
             </button>
           )}
+          {canAddBack && (
+            <button className="b-editor__chip" onClick={addBack}>
+              <IonIcon icon={arrowUndoOutline} />
+              {t('editor.addMoneyBack')}
+            </button>
+          )}
           {!due && !instalPlan && !tx?.instalment && !offTarget && (
             <button className={`b-editor__chip ${repeat || linkedRule ? 'is-on' : ''}`} onClick={pickRepeat}>
               <IonIcon icon={repeatOutline} />
@@ -868,6 +882,15 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
         </div>
         {withdrawal && <p className="b-editor__hint">{t('cards.cashInterestNote')}</p>}
         {offTarget && <p className="b-editor__hint">{t('sms.moneyBackNote', { category: categoryName(offCategory) })}</p>}
+        {backTotals && (
+          <p className="b-editor__hint">
+            {t('editor.afterMoneyBack', {
+              spent: money.format(backTotals.spent, backTotals.currency),
+              back: money.format(backTotals.back, backTotals.currency),
+              net: money.format(backTotals.net, backTotals.currency),
+            })}
+          </p>
+        )}
       </div>
 
       {account && canInstal && (

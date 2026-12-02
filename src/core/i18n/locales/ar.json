@@ -267,6 +267,7 @@
     "byToAccount": "إلى حساب",
     "notTransfers": "غير التحويلات",
     "moneyBack": "مبلغ مُسترد",
+    "wasBeforeBack": "كانت {{spent}} قبل استرداد {{back}}",
     "moreInGroup_zero": "",
     "moreInGroup_one": "+1 أخرى في فترة أو حساب آخر",
     "moreInGroup_two": "+2 أخريان في فترة أو حساب آخر",
@@ -338,6 +339,8 @@
     "moneyBack": "مبلغ مُسترد",
     "groupCategory": "هذه العملية جزء من مجموعة: غيّر فئتها من المجموعة.",
     "takenOffChip": "مخصوم من: {{name}}",
+    "addMoneyBack": "إضافة مبلغ مُسترد",
+    "afterMoneyBack": "التكلفة {{spent}}، واسترددت {{back}}: أصبحت {{net}}",
     "hiddenByFilter": "تم الحفظ في {{account}}، وهو غير ظاهر في الفئات والمعاملات. اضغط إظهار لإضافته إلى فلتر الحسابات.",
     "hiddenBySwitch": "تم الحفظ في {{account}}. خيار \"عرض في المصروفات\" مغلق له، لذلك لا يظهر في الفئات والمعاملات.",
     "showIt": "إظهار"

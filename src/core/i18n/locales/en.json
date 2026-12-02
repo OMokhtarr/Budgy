@@ -219,6 +219,7 @@
     "byToAccount": "To account",
     "notTransfers": "Not transfers",
     "moneyBack": "money back",
+    "wasBeforeBack": "Was {{spent}} before {{back}} came back",
     "moreInGroup_one": "+1 more in another period or account",
     "moreInGroup_other": "+{{count}} more in another period or account",
     "inGroup": "Part of a group",
@@ -282,6 +283,8 @@
     "moneyBack": "Money back",
     "groupCategory": "This is part of a group: change its category from the group.",
     "takenOffChip": "Off: {{name}}",
+    "addMoneyBack": "Add money back",
+    "afterMoneyBack": "Cost {{spent}}, {{back}} came back: now {{net}}",
     "hiddenByFilter": "Saved to {{account}}, which isn't shown in Categories and Transactions. Tap Show to add it to the accounts filter.",
     "hiddenBySwitch": "Saved to {{account}}. Its \"Display in expenses\" switch is off, so Categories and Transactions don't show it.",
     "showIt": "Show"
