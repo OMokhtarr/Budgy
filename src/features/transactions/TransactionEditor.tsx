@@ -27,6 +27,8 @@ import { buildTxRecord, saveTx } from './txRecord';
 import { saveTakenOff } from './takeOff';
 import PurchasePickerSheet from '@/features/sms/PurchasePickerSheet';
 import { useRequirePro } from '@/core/pro/useRequirePro';
+import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
+import { whyHidden } from '@/core/utils/accountFilter';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
 import { usePageTour } from '@/features/onboarding/usePageTour';
 import { REPEATS, repeatOf, type RepeatName } from '@/core/utils/recurring';
@@ -94,6 +96,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   const [offTarget, setOffTarget] = useState<Transaction | undefined>();
   const [offPickOpen, setOffPickOpen] = useState(false);
   const requirePro = useRequirePro();
+  const { selected: filterSelected, inExpenses, setSelected: setFilterSelected } = useAccountFilter();
   const [expr, setExpr] = useState<string>(tx ? String(tx.amount) : init.amount ? String(init.amount) : '');
   // Currency the user picked for the amount, and for what arrives in a transfer.
   const [curPick, setCurPick] = useState<string | undefined>(tx?.currency ?? init.currency);
@@ -399,6 +402,22 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
     // A card charge dated ahead leaves the list until its day, so say where it went rather than let it vanish.
     if (saved && account && isCreditCard(account) && hiddenUntilItsDay(saved, new Set([account.id!]), new Date())) {
       void presentToast({ message: t('editor.cardLater', { date: dateLabel }), duration: 3200, position: 'top', color: 'medium' });
+    } else if (saved && saved.type !== 'transfer') {
+      // Saved on an account Categories and Transactions leave out (savings, by default): say so rather than let it vanish.
+      const id = saved.accountId;
+      const why = whyHidden(id, filterSelected, inExpenses);
+      const name = accountName(allAccounts?.find((a) => a.id === id));
+      if (why === 'filter') {
+        void presentToast({
+          message: t('editor.hiddenByFilter', { account: name }),
+          duration: 6000,
+          position: 'top',
+          color: 'medium',
+          buttons: [{ text: t('editor.showIt'), handler: () => setFilterSelected(new Set([...filterSelected, id])) }],
+        });
+      } else if (why === 'switch') {
+        void presentToast({ message: t('editor.hiddenBySwitch', { account: name }), duration: 5000, position: 'top', color: 'medium' });
+      }
     }
     onClose();
     if (saved) init.onSaved?.(saved);

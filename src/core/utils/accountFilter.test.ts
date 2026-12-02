@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgetAccount, resolveFilter } from './accountFilter';
+import { forgetAccount, resolveFilter, whyHidden } from './accountFilter';
 import type { Account } from '@/shared/models';
 
 const account = (id: string, fields: Partial<Account> = {}): Account => ({
@@ -44,5 +44,23 @@ describe('resolveFilter', () => {
 describe('forgetAccount', () => {
   it('drops only that account from the filter changes', () => {
     expect(forgetAccount({ add: ['a', 'b'], remove: ['a', 'c'] }, 'a')).toEqual({ add: ['b'], remove: ['c'] });
+  });
+});
+
+describe('whyHidden', () => {
+  const where = (a: Account, overrides: { add: string[]; remove: string[] } = NO_CHANGES) => {
+    const { selected, inExpenses } = resolveFilter([a], overrides);
+    return whyHidden(a.id!, selected, inExpenses);
+  };
+  it('says nothing for an account whose expenses and income show', () => {
+    expect(where(account('a'))).toBeUndefined();
+    expect(where(account('s', { group: 'savings' }), { add: ['s'], remove: [] })).toBeUndefined();
+  });
+  it('blames the filter for an account it leaves out, such as savings', () => {
+    expect(where(account('s', { group: 'savings' }))).toBe('filter');
+    expect(where(account('a'), { add: [], remove: ['a'] })).toBe('filter');
+  });
+  it("blames the account's own switch when the filter has it but its expenses are off", () => {
+    expect(where(account('a', { showInExpenses: false }))).toBe('switch');
   });
 });
