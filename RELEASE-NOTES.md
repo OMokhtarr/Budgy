@@ -10,6 +10,27 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 13) — 2026-12-02
+
+**Release name:** `13 (1.0)`
+
+A bank's balance includes the savings kept at it everywhere, and Where it's kept takes only fixed amounts (#74, #75).
+Build 12 was only a version bump and has no notes of its own. Build with the same `.env.local` as build 11
+(`VITE_PRO_GATE=test`), so the notes don't mention Budgy Pro.
+
+```
+<en-US>
+• Savings kept at a bank now count in its balance everywhere, including the account filter and the account list when adding a transaction
+• Where it's kept: type an amount for each bank. Whatever you don't place stays in the savings account
+</en-US>
+<ar>
+• تُحسب المدخرات المحفوظة في بنك ضمن رصيده في كل مكان، ومنها تصفية الحسابات وقائمة الحسابات عند إضافة معاملة
+• مكان الاحتفاظ: اكتب مبلغًا لكل بنك، وما لا توزّعه يبقى في حساب المدخرات
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 11) — 2026-12-02
 
 **Release name:** `11 (1.0)`
