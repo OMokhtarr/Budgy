@@ -18,25 +18,9 @@ export function canKeep(bank: Account, saving: Pick<Account, 'id' | 'currency'>,
   return currenciesOf(bank).includes(currency);
 }
 
-/** The currency a savings account's money in `currency` is placed as: its own, or its main one for any other. */
-const slotOf = (saving: Account, currency: string) => (currenciesOf(saving).includes(currency) ? currency : saving.currency);
-
 /**
- * The account keeping what a savings account's parts leave in `currency`, while it still fits: the one picked for that
- * currency, or (set before there was one per currency) the one keeping all of it.
- */
-export function restAt(saving: Account, accounts: Account[], currency = saving.currency): Account | undefined {
-  if (!canPlace(saving)) return undefined;
-  const slot = slotOf(saving, currency);
-  const id = saving.keptRest ? saving.keptRest[slot] : saving.keptAt;
-  const bank = id ? accounts.find((a) => a.id === id) : undefined;
-  return bank && canKeep(bank, saving, slot) ? bank : undefined;
-}
-
-/**
- * How much of a savings account each account keeping it holds: its parts first, in order, each up to what's left of the
- * balance in the part's currency; then what's left in each currency at the account keeping that currency's rest. What
- * no account keeps stays with the savings account.
+ * How much of a savings account each account keeping it holds: its parts, in order, each up to what's left of the
+ * balance in the part's currency. What no part keeps stays with the savings account.
  */
 export function keptShares(saving: Account, accounts: Account[], balance: Amounts | undefined): Map<string, Amounts> {
   const shares = new Map<string, Amounts>();
@@ -56,14 +40,10 @@ export function keptShares(saving: Account, accounts: Account[], balance: Amount
     add(bank.id!, cur, take);
     left[cur] = roundTo((left[cur] ?? 0) - take, cur);
   }
-  for (const [cur, n] of Object.entries(left)) {
-    const rest = n !== 0 ? restAt(saving, accounts, cur) : undefined;
-    if (rest) add(rest.id!, cur, n);
-  }
   return shares;
 }
 
-/** The accounts set to keep some of a savings account: those of its parts, then those keeping the rest, once each. */
+/** The accounts set to keep some of a savings account: those of its parts, once each. */
 export function keepersOf(saving: Account, accounts: Account[]): Account[] {
   if (!canPlace(saving)) return [];
   const own = currenciesOf(saving);
@@ -74,8 +54,7 @@ export function keepersOf(saving: Account, accounts: Account[]): Account[] {
       return bank && canKeep(bank, saving, p.currency ?? saving.currency) ? bank : undefined;
     })
     .filter((a): a is Account => a != null);
-  const rests = own.map((c) => restAt(saving, accounts, c)).filter((a): a is Account => a != null);
-  return [...new Set([...parts, ...rests])];
+  return [...new Set(parts)];
 }
 
 /** The savings accounts with money kept at `bank`, and how much of each. */

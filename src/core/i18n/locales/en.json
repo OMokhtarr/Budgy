@@ -8,8 +8,6 @@
     "parts": "Amount at each account",
     "left": "Left:",
     "tooMuch": "More than the balance by",
-    "rest": "The rest is at",
-    "restNowhere": "Nowhere",
     "noBanks": "Add an everyday account holding {{currency}} (like a bank) to keep this money at."
   },
   "tabs": {
