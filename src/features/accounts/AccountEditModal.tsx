@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { alive, db, keepOneDefault, softDelete } from '@/core/db/db';
 import { movementsOn, useAccounts, useBalances, useNames } from '@/core/db/hooks';
 import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
-import { CURRENCIES, useSettings } from '@/core/contexts/SettingsContext';
+import { CURRENCIES, useConverter, useMoney, useSettings } from '@/core/contexts/SettingsContext';
 import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { countsInExpenses, countsInTotal, switchesOnByDefault } from '@/core/utils/accountFilter';
 import { currenciesOf, roundTo } from '@/core/utils/currency';
@@ -18,6 +18,7 @@ import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import IconColorPicker from '@/shared/components/IconColorPicker';
 import Avatar from '@/shared/components/Avatar';
 import RateInput from '@/shared/components/RateInput';
+import { adjustmentRecords, balanceChanges, type BalanceChange } from './balanceAdjust';
 import type { Account, AccountGroup, AccountType, CreditCard, Flow } from '@/shared/models';
 
 /** The currency list, plus `current` if it isn't in it (e.g. from a restored backup). */
@@ -64,6 +65,8 @@ const DEFAULT_OPTIONS: { value?: Flow; label: string }[] = [
 export default function AccountEditModal({ isOpen, account, newGroup, onClose }: Props) {
   const { t } = useTranslation();
   const { currency: base } = useSettings();
+  const conv = useConverter();
+  const money = useMoney();
   const { accountName } = useNames();
   const balances = useBalances();
   const [presentAlert] = useIonAlert();
@@ -206,16 +209,38 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
           message: t('accounts.currencyChangeMessage', { count: used, list: removed.join(', ') }),
           buttons: [
             { text: t('common.cancel'), role: 'cancel' },
-            { text: t('accounts.currencyChange'), handler: () => void commit() },
+            { text: t('accounts.currencyChange'), handler: askHowToRecord },
           ],
         });
         return;
       }
     }
-    await commit();
+    askHowToRecord();
   };
 
-  const commit = async () => {
+  /**
+   * A balance changed on an existing account: the difference is added as a transaction, so it shows in the lists and
+   * counts in the totals, unless the user says the starting balance was wrong. A debt's amount changes by lending and
+   * paying back (transfers), so it keeps fixing its starting amount.
+   */
+  const askHowToRecord = () => {
+    const typed = { [currency]: parseNumber(balance) || 0, ...(currency2 ? { [currency2]: parseNumber(balance2) || 0 } : {}) };
+    const changes = account?.id != null && !isDebt ? balanceChanges(typed, current) : [];
+    if (!changes.length) return void commit();
+    const by = changes.map(({ currency: c, diff }) => `${diff > 0 ? '+' : '−'}${money.format(Math.abs(diff), c)}`).join(', ');
+    presentAlert({
+      header: t('accounts.balanceChangedTitle'),
+      message: t('accounts.balanceChangedMessage', { by }),
+      buttons: [
+        { text: t('common.cancel'), role: 'cancel' },
+        { text: t('accounts.fixOpening'), handler: () => void commit() },
+        { text: t('accounts.addAdjustment'), handler: () => void commit(changes) },
+      ],
+    });
+  };
+
+  /** Saves the account; with `adjust`, those balance changes are recorded as transactions instead of in the opening balance. */
+  const commit = async (adjust: BalanceChange[] = []) => {
     const trimmed = name.trim();
     // The user edits the *current* balance per currency; we store the opening balance that produces it. What counts
     // today depends on whether the account is saved as a credit card (its future charges count at once), so a card
@@ -228,7 +253,8 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
           await db.transactions.where('accountId').equals(editingId).or('toAccountId').equals(editingId).filter(alive).toArray(),
         )
       : {};
-    const openingFor = (cur: string, typed: string) => roundTo((parseNumber(typed) || 0) - (moved[cur] ?? 0), cur);
+    const adjusted = new Map(adjust.map((c) => [c.currency, c.diff]));
+    const openingFor = (cur: string, typed: string) => roundTo((parseNumber(typed) || 0) - (adjusted.get(cur) ?? 0) - (moved[cur] ?? 0), cur);
     const patch = {
       name: account && !account.name && trimmed === accountName(account) ? '' : trimmed,
       type,
@@ -261,7 +287,14 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
     };
     let id = account?.id;
     if (account && id != null) {
-      await db.accounts.update(id, patch);
+      const records = adjust.length
+        ? adjustmentRecords(id, adjust, await db.categories.filter(alive).toArray(), t('accounts.adjustmentNote'), new Date().toISOString(), conv)
+        : [];
+      const accountId = id;
+      await db.transaction('rw', db.accounts, db.transactions, async () => {
+        await db.accounts.update(accountId, patch);
+        for (const r of records) await db.transactions.add(r);
+      });
       // A switch just changed, so it should take effect even if the filter said otherwise before.
       if (countsInTotal(account) !== totalOn || countsInExpenses(account) !== expensesOn) forget(id);
     } else id = await db.accounts.add({ ...patch, order: await db.accounts.count(), createdAt: new Date().toISOString() });
