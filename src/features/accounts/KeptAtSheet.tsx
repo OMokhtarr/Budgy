@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useMoney } from '@/core/contexts/SettingsContext';
 import { db } from '@/core/db/db';
 import { useAccounts, useBalances, useNames } from '@/core/db/hooks';
-import { roundTo } from '@/core/utils/currency';
-import { canKeep, canKeepPart } from '@/core/utils/keptAt';
+import { currenciesOf, roundTo } from '@/core/utils/currency';
+import { canKeep } from '@/core/utils/keptAt';
 import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import MoneyText from '@/shared/components/MoneyText';
 import type { Account, KeptPart } from '@/shared/models';
@@ -17,9 +17,13 @@ interface Props {
   onClose(): void;
 }
 
+/** Where the amount typed for `accountId` in `currency` is in the form. */
+const keyOf = (currency: string, accountId: string) => `${currency} ${accountId}`;
+
 /**
- * Where a savings account's money really is: a fixed amount at each of some everyday accounts, and the rest at one of
- * them (or nowhere). Those accounts' balances on the Accounts page then include it. Nothing is moved.
+ * Where a savings account's money really is, each of its currencies on its own: a fixed amount at each of some everyday
+ * accounts holding it, and the rest at one of them (or nowhere). Those accounts' balances on the Accounts page then
+ * include it. Nothing is moved.
  */
 export default function KeptAtSheet({ account, onClose }: Props) {
   const { t } = useTranslation();
@@ -27,36 +31,104 @@ export default function KeptAtSheet({ account, onClose }: Props) {
   const { accountName } = useNames();
   const accounts = useAccounts() ?? [];
   const balances = useBalances();
-  // Amounts typed per account, and where the rest goes ('' = nowhere); filled from the account each time it opens.
+  // Amounts typed per currency and account, and per currency where the rest goes (missing = nowhere); filled from the
+  // account each time it opens.
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [rest, setRest] = useState('');
+  const [rest, setRest] = useState<Record<string, string>>({});
 
-  const cur = account?.currency ?? '';
-  const balance = account ? balances?.get(account.id!)?.[cur] ?? 0 : 0;
-  const partAccounts = account ? accounts.filter((a) => canKeepPart(a, account)) : [];
-  const restAccounts = account ? accounts.filter((a) => canKeep(a, account)) : [];
-  const amountOf = (id: string) => Math.max(parseNumber(typed[id] ?? '') || 0, 0);
-  const parted = roundTo(partAccounts.reduce((s, a) => s + amountOf(a.id!), 0), cur || 'EGP');
-  const left = roundTo(balance - parted, cur || 'EGP');
+  const currencies = account ? currenciesOf(account) : [];
+  const balanceOf = (cur: string) => (account ? balances?.get(account.id!)?.[cur] ?? 0 : 0);
+  const holders = (cur: string) => (account ? accounts.filter((a) => canKeep(a, account, cur)) : []);
+  const amountOf = (cur: string, id: string) => Math.max(parseNumber(typed[keyOf(cur, id)] ?? '') || 0, 0);
+  const leftOf = (cur: string) => roundTo(balanceOf(cur) - holders(cur).reduce((s, a) => s + amountOf(cur, a.id!), 0), cur);
+  const tooMuch = currencies.some((c) => leftOf(c) < 0);
 
   const load = () => {
     if (!account) return;
-    const parts = new Map((account.keptParts ?? []).map((p) => [p.accountId, p.amount]));
-    setTyped(Object.fromEntries([...parts].map(([id, n]) => [id, String(n)])));
-    setRest(account.keptAt ?? '');
+    const main = account.currency;
+    setTyped(Object.fromEntries((account.keptParts ?? []).map((p) => [keyOf(p.currency ?? main, p.accountId), String(p.amount)])));
+    // Before there was one per currency, a single account kept all of it.
+    const keptAt = account.keptAt;
+    setRest(account.keptRest ?? (keptAt ? Object.fromEntries(currenciesOf(account).map((c) => [c, keptAt])) : {}));
   };
 
   const save = async () => {
     if (!account) return;
-    const keptParts: KeptPart[] = partAccounts
-      .map((a) => ({ accountId: a.id!, amount: roundTo(amountOf(a.id!), cur) }))
-      .filter((p) => p.amount > 0);
-    const keptAt = restAccounts.some((a) => a.id === rest) ? rest : undefined;
-    await db.accounts.update(account.id!, { keptParts: keptParts.length ? keptParts : undefined, keptAt });
+    const keptParts: KeptPart[] = currencies.flatMap((cur) =>
+      holders(cur)
+        .map((a) => ({
+          accountId: a.id!,
+          amount: roundTo(amountOf(cur, a.id!), cur),
+          ...(cur === account.currency ? {} : { currency: cur }),
+        }))
+        .filter((p) => p.amount > 0),
+    );
+    const keptRest: Record<string, string> = Object.fromEntries(
+      currencies.flatMap((cur) => (holders(cur).some((a) => a.id === rest[cur]) ? [[cur, rest[cur]]] : [])),
+    );
+    await db.accounts.update(account.id!, {
+      keptParts: keptParts.length ? keptParts : undefined,
+      keptRest: Object.keys(keptRest).length ? keptRest : undefined,
+      keptAt: undefined,
+    });
     onClose();
   };
 
-  const amount = (n: number) => <MoneyText currency={cur} text={money.plain(n, cur)} />;
+  const amount = (n: number, cur: string) => <MoneyText currency={cur} text={money.plain(n, cur)} />;
+
+  const section = (cur: string) => {
+    const list = holders(cur);
+    const left = leftOf(cur);
+    return (
+      <div key={cur} className="b-keptsheet__cur">
+        {currencies.length > 1 && (
+          <div className="b-keptsheet__curhead">
+            <span>{t('kept.inCurrency', { currency: cur })}</span>
+            <strong className="b-num">{amount(balanceOf(cur), cur)}</strong>
+          </div>
+        )}
+        {list.length === 0 ? (
+          <p className="b-muted b-keptsheet__hint">{t('kept.noBanks', { currency: cur })}</p>
+        ) : (
+          <>
+            <div className="b-section-title">{t('kept.parts')}</div>
+            {list.map((a) => (
+              <label key={a.id} className="b-keptsheet__row">
+                <span>{accountName(a)}</span>
+                <input
+                  className="b-input b-num"
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-label={`${accountName(a)} ${cur}`}
+                  value={typed[keyOf(cur, a.id!)] ?? ''}
+                  onChange={(e) => setTyped((m) => ({ ...m, [keyOf(cur, a.id!)]: cleanNumberInput(e.target.value) }))}
+                />
+              </label>
+            ))}
+            <div className={`b-keptsheet__left b-num ${left < 0 ? 'b-expense' : ''}`}>
+              {left < 0 ? t('kept.tooMuch') : t('kept.left')} {amount(Math.abs(left), cur)}
+            </div>
+
+            <div className="b-section-title">{t('kept.rest')}</div>
+            <div className="b-pills b-pills--wrap">
+              <button className={!rest[cur] ? 'is-active' : ''} onClick={() => setRest((r) => ({ ...r, [cur]: '' }))}>
+                {t('kept.restNowhere')}
+              </button>
+              {list.map((a) => (
+                <button
+                  key={a.id}
+                  className={rest[cur] === a.id ? 'is-active' : ''}
+                  onClick={() => setRest((r) => ({ ...r, [cur]: a.id! }))}
+                >
+                  {accountName(a)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
     <IonModal
@@ -76,52 +148,20 @@ export default function KeptAtSheet({ account, onClose }: Props) {
           <h2>{t('kept.title', { name: account ? accountName(account) : '' })}</h2>
         </div>
         <div className="b-sheet__body">
-          <div className="b-combine__net">
-            <span>{t('kept.balance')}</span>
-            <strong className="b-num">{amount(balance)}</strong>
-          </div>
-          <p className="b-muted b-keptsheet__hint">{t('kept.hint')}</p>
-
-          {partAccounts.length === 0 ? (
-            <p className="b-muted">{t('kept.noBanks', { currency: cur })}</p>
-          ) : (
-            <>
-              <div className="b-section-title">{t('kept.parts')}</div>
-              {partAccounts.map((a) => (
-                <label key={a.id} className="b-keptsheet__row">
-                  <span>{accountName(a)}</span>
-                  <input
-                    className="b-input b-num"
-                    inputMode="decimal"
-                    placeholder="0"
-                    value={typed[a.id!] ?? ''}
-                    onChange={(e) => setTyped((m) => ({ ...m, [a.id!]: cleanNumberInput(e.target.value) }))}
-                  />
-                </label>
-              ))}
-              <div className={`b-keptsheet__left b-num ${left < 0 ? 'b-expense' : ''}`}>
-                {left < 0 ? t('kept.tooMuch') : t('kept.left')} {amount(Math.abs(left))}
-              </div>
-
-              <div className="b-section-title">{t('kept.rest')}</div>
-              <div className="b-pills b-pills--wrap">
-                <button className={!rest ? 'is-active' : ''} onClick={() => setRest('')}>
-                  {t('kept.restNowhere')}
-                </button>
-                {restAccounts.map((a) => (
-                  <button key={a.id} className={rest === a.id ? 'is-active' : ''} onClick={() => setRest(a.id!)}>
-                    {accountName(a)}
-                  </button>
-                ))}
-              </div>
-            </>
+          {currencies.length === 1 && (
+            <div className="b-combine__net">
+              <span>{t('kept.balance')}</span>
+              <strong className="b-num">{amount(balanceOf(currencies[0]), currencies[0])}</strong>
+            </div>
           )}
+          <p className="b-muted b-keptsheet__hint">{t('kept.hint')}</p>
+          {currencies.map(section)}
         </div>
         <div className="b-sheet__foot">
           <button className="b-btn b-btn--muted" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button className="b-btn b-btn--primary" onClick={() => void save()} disabled={left < 0}>
+          <button className="b-btn b-btn--primary" onClick={() => void save()} disabled={tooMuch}>
             {t('common.save')}
           </button>
         </div>

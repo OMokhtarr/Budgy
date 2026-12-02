@@ -879,18 +879,19 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
               {fee != null ? t('cards.cashFeeChip', { amount: money.format(fee, currency) }) : t('cards.cashFeeAdd')}
             </button>
           )}
+          {/* In the row, so they get its side padding and stay above the phone's gesture bar. */}
+          {withdrawal && <p className="b-editor__hint">{t('cards.cashInterestNote')}</p>}
+          {offTarget && <p className="b-editor__hint">{t('sms.moneyBackNote', { category: categoryName(offCategory) })}</p>}
+          {backTotals && (
+            <p className="b-editor__hint">
+              {t('editor.afterMoneyBack', {
+                spent: money.format(backTotals.spent, backTotals.currency),
+                back: money.format(backTotals.back, backTotals.currency),
+                net: money.format(backTotals.net, backTotals.currency),
+              })}
+            </p>
+          )}
         </div>
-        {withdrawal && <p className="b-editor__hint">{t('cards.cashInterestNote')}</p>}
-        {offTarget && <p className="b-editor__hint">{t('sms.moneyBackNote', { category: categoryName(offCategory) })}</p>}
-        {backTotals && (
-          <p className="b-editor__hint">
-            {t('editor.afterMoneyBack', {
-              spent: money.format(backTotals.spent, backTotals.currency),
-              back: money.format(backTotals.back, backTotals.currency),
-              net: money.format(backTotals.net, backTotals.currency),
-            })}
-          </p>
-        )}
       </div>
 
       {account && canInstal && (

@@ -3,6 +3,7 @@
     "button": "Where it's kept",
     "title": "Where {{name}} is kept",
     "balance": "Balance",
+    "inCurrency": "In {{currency}}",
     "hint": "Nothing is moved: this account keeps its balance, each bank's balance on the Accounts page includes its part, and your total counts it once.",
     "parts": "Amount at each account",
     "left": "Left:",

@@ -1049,6 +1049,8 @@ ion-modal.b-date-modal .ion-page {
   padding: 6px 12px calc(12px + env(safe-area-inset-bottom));
 }
 .b-editor__when .b-editor__date { width: auto; padding: 4px 2px; }
+/* A note under the date and chips, on its own full-width line */
+.b-editor__when .b-editor__hint { flex-basis: 100%; margin: 2px 4px 0; text-align: center; }
 .b-editor__chip {
   display: inline-flex;
   align-items: center;
@@ -1365,6 +1367,18 @@ ion-searchbar.b-search {
 }
 
 .b-apphead__balance > span { font-size: 21px; font-weight: 500; }
+/* Under the bar: savings kept at the picked accounts are in the total */
+.b-keptnote {
+  display: block;
+  width: 100%;
+  padding: 0 16px 6px;
+  border: none;
+  background: transparent;
+  color: var(--b-muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: center;
+}
 /* Two currencies on one line need a smaller size to fit beside the buttons */
 .b-apphead__balance > span.b-apphead__dual {
   font-size: 17px;
@@ -2221,6 +2235,9 @@ ion-popover.b-popmenu { --width: 230px; }
 .b-keptsheet__row > span { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-keptsheet__row .b-input { width: 140px; flex-shrink: 0; text-align: end; }
 .b-keptsheet__left { text-align: end; font-weight: 600; margin: 2px 4px 8px; }
+/* One currency's split, when the account holds two */
+.b-keptsheet__cur + .b-keptsheet__cur { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--b-border); }
+.b-keptsheet__curhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 10px 4px 4px; font-weight: 700; font-size: 16px; }
 
 /* A filter chip with a button for where the account's money is kept */
 .b-acchip-wrap { position: relative; display: grid; min-width: 0; }
