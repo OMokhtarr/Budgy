@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { IonIcon, IonModal, useIonActionSheet, useIonAlert } from '@ionic/react';
-import { closeOutline, ellipsisVertical, trashOutline } from 'ionicons/icons';
+import { arrowUndoOutline, closeOutline, ellipsisVertical, trashOutline } from 'ionicons/icons';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { useConverter, useMoney } from '@/core/contexts/SettingsContext';
@@ -11,7 +11,8 @@ import { pickableSubcategories } from '@/core/utils/subcategories';
 import MoneyText from '@/shared/components/MoneyText';
 import { iconFor } from '@/shared/icons';
 import { deleteGroup, groupRows, setGroupCategory, setGroupNote, ungroup } from './bulk';
-import { foldGroups, groupFlows } from './groups';
+import { foldGroups, groupFlows, moneyBackTotals } from './groups';
+import { useRequirePro } from '@/core/pro/useRequirePro';
 
 interface Props {
   /** The group to show; null keeps the sheet closed. */
@@ -34,6 +35,7 @@ export default function GroupSheet({ groupId, onClose }: Props) {
   const result = useLiveQuery(async () => ({ groupId, rows: groupId ? await groupRows(groupId) : [] }), [groupId]);
   const rows = result?.groupId === groupId ? result.rows : undefined;
   const [note, setNote] = useState('');
+  const requirePro = useRequirePro();
 
   const entry = rows && rows.length ? foldGroups(rows, conv)[0] : undefined;
   const group = entry?.kind === 'group' ? entry : undefined;
@@ -94,6 +96,17 @@ export default function GroupSheet({ groupId, onClose }: Props) {
     });
   };
 
+  // More money can come back on the group's purchase (the largest, whose category the group shows).
+  const purchase = rows?.filter((x) => x.type === 'expense').sort((a, b) => b.amount - a.amount)[0];
+  const addBack = () => {
+    if (!purchase) return;
+    void requirePro(() => {
+      close();
+      openEditor({ takeOffFrom: purchase });
+    });
+  };
+  const totals = rows ? moneyBackTotals(rows, conv) : undefined;
+
   const netCurrency = group?.currency ?? conv.base;
   const netValue = group?.netInCurrency ?? group?.net ?? 0;
 
@@ -114,6 +127,14 @@ export default function GroupSheet({ groupId, onClose }: Props) {
               <MoneyText currency={netCurrency} text={money.plain(Math.abs(netValue), netCurrency)} />
             </strong>
           </div>
+          {totals && (
+            <div className="b-muted b-groupsheet__was">
+              {t('transactions.wasBeforeBack', {
+                spent: money.format(totals.spent, totals.currency),
+                back: money.format(totals.back, totals.currency),
+              })}
+            </div>
+          )}
           <div className="b-combine">
             <button
               className={`b-smschip ${category ? 'is-set' : 'is-empty'}`}
@@ -170,11 +191,17 @@ export default function GroupSheet({ groupId, onClose }: Props) {
             );
           })}
         </div>
-        <div className="b-sheet__foot b-sheet__foot--one">
+        <div className={`b-sheet__foot ${purchase ? '' : 'b-sheet__foot--one'}`}>
           <button className="b-btn b-btn--muted" onClick={remove}>
             <IonIcon icon={trashOutline} />
             {t('transactions.deleteGroupButton')}
           </button>
+          {purchase && (
+            <button className="b-btn b-btn--primary" onClick={addBack}>
+              <IonIcon icon={arrowUndoOutline} />
+              {t('editor.addMoneyBack')}
+            </button>
+          )}
         </div>
       </div>
     </IonModal>

@@ -33,7 +33,8 @@ import Avatar from '@/shared/components/Avatar';
 import MoneyText from '@/shared/components/MoneyText';
 import { deleteMany, moveToAccount, moveToCategory, moveToDay } from './bulk';
 import GroupSheet from './GroupSheet';
-import { foldGroups, type ListEntry } from './groups';
+import { useRequirePro } from '@/core/pro/useRequirePro';
+import { foldGroups, moneyBackTotals, type ListEntry, type MoneyBackTotals } from './groups';
 import { accountSections, shownArrangement, type Arrangement } from './sections';
 import type { Transaction } from '@/shared/models';
 import { useRevealWhen } from '@/shared/splash';
@@ -46,6 +47,15 @@ const filterKey = (x: Transaction) => (x.type === 'transfer' ? 'transfer' : `c${
 /** Sent with a move to this page to open it filtered to one category (holding a category does this). */
 export interface TransactionsLocationState {
   categoryId?: string;
+}
+
+/** What a purchase cost before money came back on it, struck through above what it came to. */
+function WasMoney({ totals, money }: { totals: MoneyBackTotals; money: { plain(n: number, cur: string): string } }) {
+  return (
+    <s className="b-row__was" dir="ltr">
+      <MoneyText currency={totals.currency} text={money.plain(totals.spent, totals.currency)} />
+    </s>
+  );
 }
 
 /** Colour tells income from expenses; the plus keeps income readable without it. */
@@ -78,6 +88,7 @@ export default function TransactionsPage() {
   const [filter, setFilter] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [moreEvent, setMoreEvent] = useState<Event | undefined>();
+  const requirePro = useRequirePro();
   const [dateOpen, setDateOpen] = useState(false);
   const selecting = selected.size > 0;
   // While picking transactions, a stray swipe shouldn't change the month and drop the selection.
@@ -149,6 +160,12 @@ export default function TransactionsPage() {
   }, [view, filtered, conv, netOf]);
   const shortDate = useMemo(() => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), [locale]);
   const chosen = useMemo(() => filtered.filter((x) => selected.has(x.id!)), [filtered, selected]);
+  // One purchase picked: money can be taken off it from the menu, as from its editor.
+  const backOn = chosen.length === 1 && chosen[0].type === 'expense' && !chosen[0].instalment ? chosen[0] : undefined;
+  const addBack = (purchase: Transaction) => {
+    setSelected(new Set());
+    void requirePro(() => openEditor({ takeOffFrom: purchase }));
+  };
 
   // Each day's entries: transactions, and the rows of a group in view folded into one (on its first row's day).
   const days = useMemo(() => {
@@ -163,14 +180,23 @@ export default function TransactionsPage() {
 
   // How many live rows each group on screen has in all, to say when some are out of view.
   const groupKey = useMemo(() => [...new Set(filtered.map((x) => x.groupId).filter((g) => g != null))].sort().join('|'), [filtered]);
-  const groupSizes = useLiveQuery(async () => {
+  const groupRowsById = useLiveQuery(async () => {
     const ids = new Set(groupKey ? groupKey.split('|') : []);
-    const sizes = new Map<string, number>();
-    if (!ids.size) return sizes;
+    const byId = new Map<string, Transaction[]>();
+    if (!ids.size) return byId;
     const rows = await db.transactions.filter((x) => x.groupId != null && ids.has(x.groupId) && alive(x)).toArray();
-    for (const x of rows) sizes.set(x.groupId!, (sizes.get(x.groupId!) ?? 0) + 1);
-    return sizes;
+    for (const x of rows) byId.set(x.groupId!, [...(byId.get(x.groupId!) ?? []), x]);
+    return byId;
   }, [groupKey]);
+  const groupSizes = useMemo(
+    () => groupRowsById && new Map([...groupRowsById].map(([id, rows]) => [id, rows.length])),
+    [groupRowsById],
+  );
+  // A purchase alone in view whose money back is elsewhere (another month) shows what it came to after all of it.
+  const groupTotals = useMemo(
+    () => groupRowsById && new Map([...groupRowsById].map(([id, rows]) => [id, moneyBackTotals(rows, conv)])),
+    [groupRowsById, conv],
+  );
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   // ── selection mode (long-press a transaction) ──
@@ -384,6 +410,7 @@ export default function TransactionsPage() {
     const back = isMoneyBack(x);
     const isExp = x.type === 'expense' || back;
     const sub = subcategoryName(cat, x.subcategoryId);
+    const afterBack = x.type === 'expense' && x.groupId ? groupTotals?.get(x.groupId) : undefined;
     return (
       <button key={x.id} className={cls} {...tourAttr('transactions.row')} {...bind(x)}>
         {avatarFor(x)}
@@ -403,7 +430,14 @@ export default function TransactionsPage() {
           {note}
         </div>
         <div className={`b-row__amount b-num ${isExp ? 'b-expense' : 'b-income'}`}>
-          <SignedMoney plus={x.type === 'income'} currency={x.currency} text={money.plain(x.amount, x.currency)} />
+          {afterBack ? (
+            <>
+              <WasMoney totals={afterBack} money={money} />
+              <SignedMoney plus={afterBack.net < 0} currency={afterBack.currency} text={money.plain(Math.abs(afterBack.net), afterBack.currency)} />
+            </>
+          ) : (
+            <SignedMoney plus={x.type === 'income'} currency={x.currency} text={money.plain(x.amount, x.currency)} />
+          )}
         </div>
       </button>
     );
@@ -548,6 +582,7 @@ export default function TransactionsPage() {
                     const amount = e.currency && e.netInCurrency != null ? e.netInCurrency : e.net;
                     const shownIn = e.currency ?? conv.base;
                     const note = e.rows.find((x) => x.note)?.note;
+                    const wasTotals = spent ? moneyBackTotals(e.rows, conv) : undefined;
                     return (
                       <button key={e.groupId} className={`b-row ${allIn(e) ? 'is-selected' : ''}`} {...tourAttr('transactions.row')} {...bindGroup(e)}>
                         {allIn(e) ? (
@@ -567,6 +602,7 @@ export default function TransactionsPage() {
                           {elsewhere > 0 && <div className="b-row__note">{t('transactions.moreInGroup', { count: elsewhere })}</div>}
                         </div>
                         <div className={`b-row__amount b-num ${spent ? 'b-expense' : 'b-income'}`}>
+                          {wasTotals && <WasMoney totals={wasTotals} money={money} />}
                           {/* More came back than was spent in view: shown like money back, with a plus. */}
                           <SignedMoney plus={!spent || amount < 0} currency={shownIn} text={money.plain(Math.abs(amount), shownIn)} />
                         </div>
@@ -648,6 +684,11 @@ export default function TransactionsPage() {
           <IonItem button detail={false} onClick={() => { setMoreEvent(undefined); changeCategory(); }}>
             {t('transactions.changeCategory')}
           </IonItem>
+          {backOn && (
+            <IonItem button detail={false} onClick={() => { setMoreEvent(undefined); addBack(backOn); }}>
+              {t('editor.addMoneyBack')}
+            </IonItem>
+          )}
         </IonList>
       </IonPopover>
 

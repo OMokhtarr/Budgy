@@ -524,6 +524,15 @@ ion-toolbar.b-toolbar {
   text-align: end;
 }
 
+/* What a purchase cost before money came back on it, above what it came to */
+.b-row__was {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--b-muted);
+  text-decoration: line-through;
+}
+
 /* Second-currency line under an account's main balance */
 .b-row__amount small {
   display: block;
@@ -1866,6 +1875,7 @@ ion-menu.b-menu { --background: var(--b-bg); --width: min(320px, 85vw); }
 .b-row__link { margin-inline-start: 6px; font-size: 14px; color: var(--b-muted); vertical-align: -2px; }
 .b-groupsheet__row { flex: 1; min-width: 0; text-align: start; background: none; border: 0; padding: 0; color: inherit; font: inherit; }
 .b-groupsheet .b-combine { padding: 10px 0 6px; }
+.b-groupsheet__was { font-size: 13px; margin-top: 2px; }
 .b-avatar--check { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
 
 /* The selection summary takes the tab bar's place */

@@ -33,6 +33,8 @@ export interface EditorInit {
   date?: string;
   /** A new income that is money back on the (expense) category it's given, e.g. from a bank text. */
   moneyBack?: boolean;
+  /** A new income taken off this purchase: money back on it, in its category, account and currency, joined to its group. */
+  takeOffFrom?: Transaction;
   /** Shown above the sheet, e.g. the bank text. */
   header?: ReactNode;
   /** Set when the editor opens from a bank text: saved on the transaction, offers all three types, runs the duplicate check. */

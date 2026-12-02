@@ -47,6 +47,31 @@ function groupEntry(groupId: string, rows: Transaction[], conv: BaseConverter): 
   };
 }
 
+/** A purchase with money back on it: what it cost, what came back, and what it came to. */
+export interface MoneyBackTotals {
+  spent: number;
+  back: number;
+  net: number;
+  currency: string;
+}
+
+/**
+ * What a group's purchases cost before and after the money that came back on them: in their one currency, else the
+ * main one. Undefined unless the group has a purchase and something came back on it.
+ */
+export function moneyBackTotals(rows: Transaction[], conv: BaseConverter): MoneyBackTotals | undefined {
+  // As in a spending group's entry, every row that isn't a purchase came back.
+  const purchases = rows.filter((t) => t.type === 'expense');
+  const back = rows.filter((t) => t.type !== 'expense');
+  if (!purchases.length || !back.length) return undefined;
+  const oneCurrency = new Set(rows.map((t) => t.currency)).size === 1;
+  const currency = oneCurrency ? rows[0].currency : conv.base;
+  const total = (list: Transaction[]) => roundTo(list.reduce((s, t) => s + (oneCurrency ? t.amount : txInBase(t, conv)), 0), currency);
+  const spent = total(purchases);
+  const came = total(back);
+  return { spent, back: came, net: roundTo(spent - came, currency), currency };
+}
+
 /** The flows a group's category has to take: spending when any row is spending or money back, else income. */
 export function groupFlows(rows: Transaction[]): Flow[] {
   return [...new Set(rows.map(flowOfTx).filter((f) => f != null))];

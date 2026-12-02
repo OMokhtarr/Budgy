@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Transaction } from '@/shared/models';
-import { foldGroups, groupFlows } from './groups';
+import { foldGroups, groupFlows, moneyBackTotals } from './groups';
 
 const CONV = { base: 'EGP', toBase: (n: number, cur: string) => (cur === 'USD' ? n * 50 : n) };
 
@@ -76,5 +76,25 @@ describe('foldGroups', () => {
 
   it('returns nothing for nothing', () => {
     expect(foldGroups([], CONV)).toEqual([]);
+  });
+});
+
+describe('moneyBackTotals', () => {
+  it('gives what a purchase cost, what came back, and what it came to', () => {
+    expect(moneyBackTotals([tx(400, { groupId: 'g' }), back(150, { groupId: 'g' })], CONV)).toEqual({ spent: 400, back: 150, net: 250, currency: 'EGP' });
+  });
+
+  it('adds up several purchases and several paybacks', () => {
+    const rows = [tx(600, { groupId: 'g' }), tx(100, { groupId: 'g' }), back(200, { groupId: 'g' }), back(200, { groupId: 'g' })];
+    expect(moneyBackTotals(rows, CONV)).toEqual({ spent: 700, back: 400, net: 300, currency: 'EGP' });
+  });
+
+  it('works in the main currency when the currencies differ', () => {
+    expect(moneyBackTotals([tx(600, { groupId: 'g' }), back(2, { groupId: 'g', currency: 'USD' })], CONV)).toEqual({ spent: 600, back: 100, net: 500, currency: 'EGP' });
+  });
+
+  it('is undefined when nothing came back, or there is no purchase', () => {
+    expect(moneyBackTotals([tx(400, { groupId: 'g' }), tx(50, { groupId: 'g' })], CONV)).toBeUndefined();
+    expect(moneyBackTotals([back(150, { groupId: 'g' })], CONV)).toBeUndefined();
   });
 });
