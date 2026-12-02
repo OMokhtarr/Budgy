@@ -10,6 +10,28 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 9) — 2026-12-02
+
+**Release name:** `9 (1.0)`
+
+Linking bank texts to transactions already added, undoing a repeat, and savings kept at a bank account. Built with the
+same `.env.local` as build 8 (`VITE_PRO_GATE=test`), so the notes don't mention Budgy Pro.
+
+```
+<en-US>
+• A bank text that matches something you already added now says so on its card. Tap Link to join them, and Budgy remembers the shop's category
+• Undo a repeat: tap Repeat on a transaction and choose Doesn't repeat
+• Savings like Sadaqah can be kept at a bank account, whose balance then includes them and matches your bank
+</en-US>
+<ar>
+• رسالة البنك التي تطابق معاملة أضفتها بالفعل تخبرك بذلك على بطاقتها. اضغط "ربط" لتربطهما، ويتذكر Budgy فئة المتجر
+• تراجع عن التكرار: اضغط "تكرار" في المعاملة واختر "بدون تكرار"
+• يمكن جعل مدخرات مثل الصدقة "محفوظة في" حساب بنكي، فيشملها رصيده ويطابق رصيد البنك
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 8) — 2026-11-23
 
 **Release name:** `8 (1.0)`
