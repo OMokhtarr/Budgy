@@ -5,13 +5,12 @@ import {
 import { cashOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { alive, db, keepOneDefault, softDelete } from '@/core/db/db';
-import { movementsOn, useAccounts, useBalances, useNames } from '@/core/db/hooks';
+import { movementsOn, useBalances, useNames } from '@/core/db/hooks';
 import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
 import { CURRENCIES, useConverter, useMoney, useSettings } from '@/core/contexts/SettingsContext';
 import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { countsInExpenses, countsInTotal, switchesOnByDefault } from '@/core/utils/accountFilter';
 import { currenciesOf, roundTo } from '@/core/utils/currency';
-import { canKeep } from '@/core/utils/keptAt';
 import { debtSideOf, signedFor, unsigned, type DebtSide } from '@/core/utils/debtSide';
 import { dueAfterTooMany, fixedDueDay, interestFree, MAX_DUE_AFTER, parseDueAfter, parsePercent, percentInvalid } from '@/core/utils/creditCard';
 import { cleanNumberInput, parseNumber } from '@/core/utils/number';
@@ -88,7 +87,6 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
   const [showInExpenses, setShowInExpenses] = useState<boolean>();
   const [defaultFor, setDefaultFor] = useState<Flow>();
   /** A savings account: the everyday account its money is kept at, or '' for nowhere. */
-  const [keptAt, setKeptAt] = useState('');
   /** Who owes whom on a debt while nothing is owed yet; after that the amounts' signs say it. */
   const [sideChoice, setSideChoice] = useState<DebtSide>('owed');
   /** A card is a debit card until it's marked as a credit card. */
@@ -125,7 +123,6 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
     setIncludeInTotal(account?.includeInTotal);
     setShowInExpenses(account?.showInExpenses);
     setDefaultFor(account?.defaultFor);
-    setKeptAt(account?.keptAt ?? '');
     setSideChoice('owed');
     const credit = account?.credit;
     setIsCredit(!!credit);
@@ -144,11 +141,6 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
   }, [isOpen, account, newGroup, accountName, balances, loaded, base]);
 
   const totalOn = includeInTotal ?? switchesOnByDefault(group);
-  // Where a savings account's money can be kept: everyday accounts holding every currency it holds, as typed here.
-  const allAccounts = useAccounts();
-  const keepers =
-    group === 'savings' ? (allAccounts ?? []).filter((a) => canKeep(a, { id: account?.id, currency, currency2: currency2 || undefined })) : [];
-  const keptAtSaved = keepers.some((a) => a.id === keptAt) ? keptAt : undefined;
   const expensesOn = showInExpenses ?? switchesOnByDefault(group);
 
   // A debt is typed as who owes whom plus plain amounts; the balances keep their signs underneath.
@@ -269,7 +261,6 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
       showInExpenses: expensesOn === switchesOnByDefault(group) ? undefined : expensesOn,
       // A debt can't be where new income or expenses start.
       defaultFor: isDebt ? undefined : defaultFor,
-      keptAt: keptAtSaved,
       credit:
         credit && cycleDraft
           ? {
@@ -498,22 +489,6 @@ export default function AccountEditModal({ isOpen, account, newGroup, onClose }:
             </div>
             <div className="b-muted" style={{ fontSize: 12.5, margin: '6px 4px 0' }}>{t(`accounts.groupHint.${group}`)}</div>
           </div>
-          {group === 'savings' && keepers.length > 0 && (
-            <div className="b-field">
-              <span>{t('accounts.keptAt')}</span>
-              <div className="b-pills b-pills--wrap">
-                <button className={!keptAtSaved ? 'is-active' : ''} onClick={() => setKeptAt('')}>
-                  {t('accounts.keptAtNowhere')}
-                </button>
-                {keepers.map((a) => (
-                  <button key={a.id} className={keptAtSaved === a.id ? 'is-active' : ''} onClick={() => setKeptAt(a.id!)}>
-                    {accountName(a)}
-                  </button>
-                ))}
-              </div>
-              <div className="b-muted" style={{ fontSize: 12.5, margin: '6px 4px 0' }}>{t('accounts.keptAtHint')}</div>
-            </div>
-          )}
           <div className="b-field">
             <IonToggle justify="space-between" checked={totalOn} onIonChange={(e) => setIncludeInTotal(e.detail.checked)}>
               {t('accounts.includeInTotal')}

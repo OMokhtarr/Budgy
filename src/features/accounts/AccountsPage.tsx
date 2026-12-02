@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { IonButton, IonContent, IonHeader, IonIcon, IonPage, IonToolbar } from '@ionic/react';
 import {
-  addOutline, calculatorOutline, cashOutline, chevronForwardOutline, swapHorizontalOutline, swapVerticalOutline, walletOutline,
+  addOutline, businessOutline, calculatorOutline, cashOutline, chevronForwardOutline, swapHorizontalOutline, swapVerticalOutline, walletOutline,
 } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useConverter, useLocale, useMoney, useSettings } from '@/core/contexts/SettingsContext';
@@ -9,7 +9,7 @@ import { useTxEditor } from '@/core/contexts/TxEditorContext';
 import { useAccounts, useBalances, useCardStatuses, useNames } from '@/core/db/hooks';
 import { isCreditCard, type CardStatus } from '@/core/utils/creditCard';
 import { addAmounts, currenciesOf, groupOf, linesOf, roundTo } from '@/core/utils/currency';
-import { keptAtOf, keptIn, shownAmounts } from '@/core/utils/keptAt';
+import { canPlace, keepersOf, keptIn, shownAmounts } from '@/core/utils/keptAt';
 import { accountSections, splitMainAccounts } from '@/core/utils/defaultAccount';
 import { assetsAndDebts } from '@/core/utils/finances';
 import AppHeader from '@/shared/components/AppHeader';
@@ -18,6 +18,7 @@ import MoneyText from '@/shared/components/MoneyText';
 import { useSwipe } from '@/shared/hooks/useSwipe';
 import { addIcon } from '@/shared/icons';
 import AccountEditModal from './AccountEditModal';
+import KeptAtSheet from './KeptAtSheet';
 import CardReminders from './CardReminders';
 import { useOpenCardPage } from './card/useOpenCardPage';
 import type { Account, AccountGroup, Amounts } from '@/shared/models';
@@ -44,6 +45,7 @@ export default function AccountsPage() {
   usePageTour(['accounts'], { ready: !!accounts && !!balances });
   const [tab, setTab] = useState<Tab>('accounts');
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [placing, setPlacing] = useState<Account | null>(null);
   const cardStatuses = useCardStatuses();
   const locale = useLocale();
 
@@ -94,13 +96,13 @@ export default function AccountsPage() {
     const credit = isCreditCard(a);
     const status = credit ? cardStatuses?.get(a.id!) : undefined;
     const kind = groupOf(a) === 'debt' ? '' : credit ? t('cards.credit') : t(`accountType.${a.type}`);
-    const keeper = keptAtOf(a, all);
-    const sub = [kind, a.currency2 ? `${a.currency} + ${a.currency2}` : '', cardNote(status), keeper ? t('accounts.keptAtRow', { name: accountName(keeper) }) : '']
+    const keepers = keepersOf(a, all);
+    const sub = [kind, a.currency2 ? `${a.currency} + ${a.currency2}` : '', cardNote(status), keepers.length ? t('accounts.keptAtRow', { name: keepers.map(accountName).join(', ') }) : '']
       .filter(Boolean)
       .join(' · ');
-    const kept = keptIn(a, all);
-    const keptSum = conv.sum(addAmounts(kept.map((k) => balances?.get(k.id!))), a.currency);
-    const keptNames = kept.map(accountName).join(', ');
+    const kept = keptIn(a, all, balances);
+    const keptSum = conv.sum(addAmounts(kept.map((k) => k.amounts)), a.currency);
+    const keptNames = kept.map((k) => accountName(k.saving)).join(', ');
     const keptLine = !kept.length
       ? ''
       : keptSum.missing.length
@@ -124,6 +126,19 @@ export default function AccountsPage() {
         </div>
       </>
     );
+    // Savings and investments have a button for where their money is kept, outside Edit.
+    if (canPlace(a)) {
+      return (
+        <div key={a.id} className="b-row b-row--split">
+          <button className="b-row__tap" {...tourAttr('accounts.row')} onClick={() => setEditing(a)}>
+            {content}
+          </button>
+          <button className="b-iconbtn b-row__go" onClick={() => setPlacing(a)} aria-label={t('kept.button')}>
+            <IonIcon icon={businessOutline} />
+          </button>
+        </div>
+      );
+    }
     // An archived card has no page of its own, so it opens in Edit like any other account.
     if (!credit || a.archived) {
       return (
@@ -191,7 +206,13 @@ export default function AccountsPage() {
   const multiCurrency = all.some((a) => a.currency !== conv.base || a.currency2);
   const firstDual = all.find((a) => currenciesOf(a).length > 1);
   // Totals add up the rows as shown, so an everyday account's total includes the savings kept at it.
-  const amountsOf = (list: Account[]) => addAmounts(list.map(shown));
+  // Money kept at a bank counts once: not again for a savings or investment account in the same list.
+  const amountsOf = (list: Account[]) => {
+    const ids = new Set(list.map((a) => a.id));
+    return addAmounts(
+      list.flatMap((a) => [balances?.get(a.id!), ...keptIn(a, all, balances).filter((k) => !ids.has(k.saving.id)).map((k) => k.amounts)]),
+    );
+  };
 
   // ── Debts tab: each debt account's balance in its own currency decides who owes whom ──
   const debts = inGroup('debt').map((a) => {
@@ -338,6 +359,7 @@ export default function AccountsPage() {
         </div>
       </IonContent>
 
+      <KeptAtSheet account={placing} onClose={() => setPlacing(null)} />
       <AccountEditModal
         isOpen={editing != null}
         account={editing && 'id' in editing ? editing : undefined}
