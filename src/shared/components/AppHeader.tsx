@@ -6,6 +6,7 @@ import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
 import { useConverter, useMoney, useSettings } from '@/core/contexts/SettingsContext';
 import { useAccounts, useBalances, useCurrenciesInUse, useNames } from '@/core/db/hooks';
 import { addAmounts, headerCurrencies } from '@/core/utils/currency';
+import { keptFromOutside } from '@/core/utils/keptAt';
 import AccountsFilterSheet from '@/features/accounts/AccountsFilterSheet';
 import { usePendingCount } from '@/features/sms/hooks';
 import { useSmsAvailable } from '@/features/sms/useSmsAvailable';
@@ -18,7 +19,9 @@ import { tourAttr } from '@/features/onboarding/tourCatalog';
  * filter ("Accounts • 2 · EGP 12,164" — tap it to change the filter) and a page action. With just one
  * account picked, it shows that account's balance in its own currency ("USD 120"), or both for an
  * account with two ("EGP 5,000 · USD 120"). Several accounts with a two-currency one among them show
- * every currency they hold, each added up and not converted ("EGP 12,164 · USD 120").
+ * every currency they hold, each added up and not converted ("EGP 12,164 · USD 120"). Savings kept at a picked account
+ * count in it while the savings account itself isn't picked, so the total matches what those accounts really hold; a
+ * line under the bar says so.
  */
 export default function AppHeader({ end }: { end?: ReactNode }) {
   const { t } = useTranslation();
@@ -38,13 +41,26 @@ export default function AppHeader({ end }: { end?: ReactNode }) {
   const textsWaiting = smsAvailable && smsImport.enabled && pendingTexts > 0;
 
   const chosen = (accounts ?? []).filter((a) => inTotal.has(a.id!));
-  const amounts = addAmounts(chosen.map((a) => balances?.get(a.id!)));
+  const kept = keptFromOutside(inTotal, accounts ?? [], balances);
+  const keptAmounts = addAmounts(kept.map((k) => k.amounts));
+  const amounts = addAmounts([...chosen.map((a) => balances?.get(a.id!)), keptAmounts]);
   const total = conv.sum(amounts);
   const label = chosen.length === 1 ? accountName(chosen[0]) : t('header.accounts', { count: chosen.length });
   // One account, or several with a two-currency one: the balance in each currency, not converted to the main one.
   const ownCurrencies = headerCurrencies(chosen, conv.base);
   // Amounts in these currencies count as 0 in every total until a rate is set.
   const missing = (inUse ?? []).filter((c) => conv.rate(c) == null).sort();
+  // "Includes EGP 3,000 for Car": in its one currency, else in the main one (when every rate is set).
+  const keptNames = kept.map((k) => accountName(k.saving)).join(', ');
+  const keptCurrencies = Object.keys(keptAmounts).filter((c) => keptAmounts[c] !== 0);
+  const keptSum = conv.sum(keptAmounts);
+  const keptNote = !keptCurrencies.length
+    ? ''
+    : keptCurrencies.length === 1
+      ? t('accounts.includesKept', { amount: `${keptCurrencies[0]} ${money.plain(keptAmounts[keptCurrencies[0]], keptCurrencies[0])}`, names: keptNames })
+      : keptSum.missing.length
+        ? t('accounts.includesKeptNoAmount', { names: keptNames })
+        : t('accounts.includesKept', { amount: `${conv.base} ${money.plain(keptSum.value)}`, names: keptNames });
 
   return (
     <>
@@ -83,6 +99,13 @@ export default function AppHeader({ end }: { end?: ReactNode }) {
       <IonButtons slot="end">{end}</IonButtons>
       <AccountsFilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} />
     </IonToolbar>
+    {keptNote && (
+      <IonToolbar className="b-toolbar">
+        <button className="b-keptnote" onClick={() => setFilterOpen(true)}>
+          {keptNote}
+        </button>
+      </IonToolbar>
+    )}
     {missing.length > 0 && (
       <IonToolbar className="b-toolbar">
         <button className="b-ratewarn" onClick={() => router.push('/settings')}>

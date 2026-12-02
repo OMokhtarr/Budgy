@@ -94,3 +94,19 @@ export function keptIn(
 export function shownAmounts(a: Account, accounts: Account[], balances: Map<string, Amounts> | undefined): Amounts {
   return addAmounts([balances?.get(a.id!), ...keptIn(a, accounts, balances).map((k) => k.amounts)]);
 }
+
+/**
+ * The money of savings accounts outside `ids` that is kept at accounts in `ids`, per savings account: what a total of
+ * just those accounts adds so it matches what they really hold. A savings account in `ids` already counts on its own.
+ */
+export function keptFromOutside(
+  ids: Set<string>,
+  accounts: Account[],
+  balances: Map<string, Amounts> | undefined,
+): { saving: Account; amounts: Amounts }[] {
+  return accounts.flatMap((s) => {
+    if (ids.has(s.id!)) return [];
+    const shares = [...keptShares(s, accounts, balances?.get(s.id!))].filter(([id]) => ids.has(id)).map(([, n]) => n);
+    return shares.length ? [{ saving: s, amounts: addAmounts(shares) }] : [];
+  });
+}

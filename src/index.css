@@ -1367,6 +1367,18 @@ ion-searchbar.b-search {
 }
 
 .b-apphead__balance > span { font-size: 21px; font-weight: 500; }
+/* Under the bar: savings kept at the picked accounts are in the total */
+.b-keptnote {
+  display: block;
+  width: 100%;
+  padding: 0 16px 6px;
+  border: none;
+  background: transparent;
+  color: var(--b-muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: center;
+}
 /* Two currencies on one line need a smaller size to fit beside the buttons */
 .b-apphead__balance > span.b-apphead__dual {
   font-size: 17px;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Amounts } from '@/shared/models';
-import { canKeep, canPlace, keepersOf, keptIn, keptShares, restAt, shownAmounts } from './keptAt';
+import { canKeep, canPlace, keepersOf, keptFromOutside, keptIn, keptShares, restAt, shownAmounts } from './keptAt';
 
 const acc = (id: string, over: Partial<Account> = {}): Account =>
   ({ id, name: id, type: 'bank', icon: 'bank', color: '#000', currency: 'EGP', initialBalance: 0, order: 0, createdAt: 'x', ...over }) as Account;
@@ -172,5 +172,26 @@ describe('keptIn and shownAmounts', () => {
   it('leaves an account keeping nothing, and a savings account, as they are', () => {
     expect(shownAmounts(acc('cash'), all, balances)).toEqual({});
     expect(shownAmounts(sadaqah, all, balances)).toEqual({ EGP: 5000 });
+  });
+});
+
+describe('keptFromOutside', () => {
+  const balances = new Map<string, Amounts>([
+    ['nbe', { EGP: 3000 }],
+    ['cib', { EGP: 12000 }],
+    ['gold', { EGP: 5000 }],
+  ]);
+  const gold = acc('gold', { group: 'savings', type: 'savings', keptParts: [{ accountId: 'nbe', amount: 3000 }], keptAt: 'cib' });
+  const all = [cib, nbe, gold];
+
+  it('adds what a savings account left out keeps at the accounts picked', () => {
+    expect(keptFromOutside(new Set(['nbe']), all, balances)).toEqual([{ saving: gold, amounts: { EGP: 3000 } }]);
+    expect(keptFromOutside(new Set(['nbe', 'cib']), all, balances)).toEqual([{ saving: gold, amounts: { EGP: 5000 } }]);
+  });
+
+  it('adds nothing when the savings account is picked too, or keeps nothing there', () => {
+    expect(keptFromOutside(new Set(['nbe', 'gold']), all, balances)).toEqual([]);
+    expect(keptFromOutside(new Set(['gold']), all, balances)).toEqual([]);
+    expect(keptFromOutside(new Set(['cash']), [...all, acc('cash')], balances)).toEqual([]);
   });
 });
