@@ -95,7 +95,9 @@ export interface Category extends Synced {
   kind: CategoryKind;
   icon: string;
   color: string;
-  /** Monthly budget limit (expense categories only). */
+  /** Currency its budget is set in and its total is shown in (ISO code). Undefined = the main currency. */
+  currency?: string;
+  /** Monthly budget limit (expense categories only), in `currency`. */
   budget?: number;
   subcategories?: Subcategory[];
   archived?: boolean;

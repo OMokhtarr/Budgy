@@ -10,6 +10,7 @@ import { budgetSpent, readTransactionsBetween, subcategoryBreakdown, totalsOf, u
 import { spentOnTile } from '@/core/utils/accountTiles';
 import { isMoneyBack } from '@/core/utils/flow';
 import { txInBase } from '@/core/utils/txRate';
+import { budgetInBase, currencyOfCategory } from '@/core/utils/categoryCurrency';
 import AppHeader from '@/shared/components/AppHeader';
 import { rangeFor, shiftBy, shiftRange } from '@/core/utils/period';
 import PeriodBar from '@/shared/components/PeriodBar';
@@ -111,9 +112,12 @@ export default function OverviewPage() {
   // Money coming back can bring the total below what the rows add up to; shares stay within 100%.
   const shareOf = Math.max(kindTotal, breakdown.reduce((s, x) => s + x.v, 0));
 
-  const budgets = mode === 'month' ? (expenseCats ?? []).filter((c) => c.budget) : [];
-  const budgetTotal = budgets.reduce((s, c) => s + (c.budget ?? 0), 0);
-  const budgetUsed = budgetSpent(totals, budgets.map((c) => c.id!));
+  // Each budget in the main currency; one in a currency with no rate can't be compared, so it's left out.
+  const budgets = (mode === 'month' ? expenseCats ?? [] : [])
+    .map((c) => ({ c, inBase: budgetInBase(c, conv) }))
+    .filter((x): x is { c: Category; inBase: number } => x.inBase != null);
+  const budgetTotal = budgets.reduce((s, x) => s + x.inBase, 0);
+  const budgetUsed = budgetSpent(totals, budgets.map((x) => x.c.id!));
 
   return (
     <IonPage>
@@ -187,9 +191,11 @@ export default function OverviewPage() {
                 <div className="b-bar" style={{ marginBottom: 16 }}>
                   <span style={{ width: `${Math.min(100, (budgetUsed / budgetTotal) * 100)}%`, background: budgetUsed > budgetTotal ? 'var(--b-expense)' : 'var(--ion-color-primary)' }} />
                 </div>
-                {budgets.map((c) => {
+                {budgets.map(({ c, inBase }) => {
                   const spent = totals.byCategory.expense.get(c.id!) ?? 0;
-                  const left = (c.budget ?? 0) - spent;
+                  // Shown in the category's own currency, as its budget was set.
+                  const cur = currencyOfCategory(c, conv.base);
+                  const left = conv.convert(inBase - spent, conv.base, cur) ?? 0;
                   const over = left < 0;
                   return (
                     <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
@@ -198,11 +204,11 @@ export default function OverviewPage() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, fontWeight: 600, marginBottom: 5 }}>
                           <span>{categoryName(c)}</span>
                           <span className={`b-num ${over ? 'b-expense' : 'b-muted'}`}>
-                            {over ? t('overview.over', { amount: money.format(-left) }) : t('overview.left', { amount: money.format(left) })}
+                            {over ? t('overview.over', { amount: money.format(-left, cur) }) : t('overview.left', { amount: money.format(left, cur) })}
                           </span>
                         </div>
                         <div className="b-bar">
-                          <span style={{ width: `${Math.min(100, (Math.max(0, spent) / (c.budget ?? 1)) * 100)}%`, background: over ? 'var(--b-expense)' : c.color }} />
+                          <span style={{ width: `${Math.min(100, (Math.max(0, spent) / inBase) * 100)}%`, background: over ? 'var(--b-expense)' : c.color }} />
                         </div>
                       </div>
                     </div>

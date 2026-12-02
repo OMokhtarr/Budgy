@@ -11,7 +11,7 @@ import { alive, db, softDelete } from '@/core/db/db';
 import { groupRows } from './bulk';
 import { useAccounts, useBalances, useCategories, useNames } from '@/core/db/hooks';
 import { evaluate, hasOperator, pressKey } from '@/core/utils/calc';
-import { defaultAccountFor } from '@/core/utils/defaultAccount';
+import { accountHolding, defaultAccountFor } from '@/core/utils/defaultAccount';
 import { addDays, dayKey, isSameDay } from '@/core/utils/period';
 import { pickableSubcategories } from '@/core/utils/subcategories';
 import { useConverter, useLocale, useMoney } from '@/core/contexts/SettingsContext';
@@ -149,12 +149,36 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   const [feeTyped, setFeeTyped] = useState<{ text: string; currency: string } | undefined>();
   const [feeRemoved, setFeeRemoved] = useState(false);
 
-  // Follows the transaction type until an account is chosen on purpose.
+  // A new expense or income in a category with its own currency starts in that currency, on an account holding it.
+  // Money back keeps the account and currency it came back in: its category is the purchase's, not a choice.
+  const startsInCategoryCurrency = type !== 'transfer' && !(type === 'income' && moneyBack) && !tx && init.currency == null && !editingRule && !due;
+  const catCurrency = startsInCategoryCurrency ? allCats?.find((c) => c.id === categoryId)?.currency : undefined;
+
+  // Follows the transaction type (and the category's currency) until an account is chosen on purpose.
   const accountChosen = useRef(tx?.accountId != null || init.accountId != null);
+  // Once moved to an account for a category's currency, it stays there (e.g. when the income becomes money back).
+  const movedForCurrency = useRef(false);
   useEffect(() => {
     if (!accounts?.length || accountChosen.current) return;
-    setAccountId(defaultAccountFor(accounts, type, lastAccount()));
-  }, [accounts, type]);
+    if (catCurrency) movedForCurrency.current = true;
+    else if (movedForCurrency.current) return;
+    const preferred = defaultAccountFor(accounts, type, lastAccount());
+    setAccountId(catCurrency ? accountHolding(accounts, catCurrency, preferred) : preferred);
+  }, [accounts, type, catCurrency]);
+
+  // Follows the category's currency until one is picked on the keypad; `autoCurrency` says the pick came from it.
+  const currencyChosen = useRef(false);
+  const autoCurrency = useRef(false);
+  useEffect(() => {
+    if (currencyChosen.current) return;
+    if (catCurrency) {
+      setCurPick(catCurrency);
+      autoCurrency.current = true;
+    } else if (autoCurrency.current) {
+      setCurPick(undefined);
+      autoCurrency.current = false;
+    }
+  }, [catCurrency]);
 
   // Default destination for transfers: first account that isn't the source.
   // A two-currency account may transfer to itself (exchanging one currency for the other).
@@ -205,6 +229,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   const pair = `${currency}>${toCurrency}`;
 
   const pickCurrency = (c: string) => {
+    currencyChosen.current = true;
     setCurPick(c);
     setToCurPick(undefined);
   };

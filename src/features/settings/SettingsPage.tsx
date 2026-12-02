@@ -48,7 +48,8 @@ export default function SettingsPage() {
     if (pivot) {
       settings.update({ currency: next, rates: rebaseRates({ ...settings.rates, [next]: pivot }, settings.currency, next) });
       await db.categories.toCollection().modify((c) => {
-        if (c.budget) c.budget = roundTo(c.budget / pivot, next);
+        // A budget set in the category's own currency stays as it is.
+        if (c.budget && !c.currency) c.budget = roundTo(c.budget / pivot, next);
       });
     } else {
       settings.update({ currency: next });
@@ -61,7 +62,7 @@ export default function SettingsPage() {
     if (next === from) return;
     const unused = await unusedAccountsIn(from);
     const known = settings.rates[next];
-    const needsRate = Object.keys(settings.rates).length > 0 || (categories ?? []).some((c) => c.budget);
+    const needsRate = Object.keys(settings.rates).length > 0 || (categories ?? []).some((c) => c.budget && !c.currency);
     const revert = () => setCurrencyKey((k) => k + 1);
     const moves = unused.length ? ` ${t('settings.currencyMovesAccounts', { count: unused.length, from, to: next })}` : '';
     if (known || !needsRate) {

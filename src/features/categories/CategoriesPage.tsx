@@ -10,6 +10,7 @@ import { useAccountFilter, useFilteredTransactionsInRange } from '@/core/context
 import { alive, db, reorderAccounts, reorderCategories } from '@/core/db/db';
 import { totalsOf, useAccounts, useCategories, useNames } from '@/core/db/hooks';
 import { filterAccountFor, splitMainAccounts } from '@/core/utils/defaultAccount';
+import { budgetInBase, categoryAmounts, currencyOfCategory } from '@/core/utils/categoryCurrency';
 import AppHeader from '@/shared/components/AppHeader';
 import PeriodBar from '@/shared/components/PeriodBar';
 import { usePeriodSwipe } from '@/shared/hooks/useSwipe';
@@ -156,14 +157,15 @@ export default function CategoriesPage() {
 
             {shown.map((c) => {
               const spent = totals.byCategory[kind].get(c.id!) ?? 0;
-              const progress = isExpense && mode === 'month' && c.budget ? Math.max(0, spent) / c.budget : undefined;
+              const budget = isExpense && mode === 'month' ? budgetInBase(c, conv) : undefined;
+              const progress = budget ? Math.max(0, spent) / budget : undefined;
               return (
                 <Bubble
                   key={c.id}
                   name={categoryName(c)}
                   icon={c.icon}
                   color={c.color}
-                  amount={amountLines(totals.byCategoryCur[kind].get(c.id!), conv.base)}
+                  amount={amountLines(categoryAmounts(c, totals.byCategoryCur[kind].get(c.id!), conv), currencyOfCategory(c, conv.base))}
                   progress={progress}
                   muted={spent === 0 && !editMode}
                   dragging={dragging === c.id}
