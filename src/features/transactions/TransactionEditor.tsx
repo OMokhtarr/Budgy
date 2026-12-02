@@ -24,6 +24,9 @@ import Bubble from '@/shared/components/Bubble';
 import { iconFor } from '@/shared/icons';
 import { useDuplicatePrompt } from '@/features/sms/useDuplicatePrompt';
 import { buildTxRecord, saveTx } from './txRecord';
+import { saveTakenOff } from './takeOff';
+import PurchasePickerSheet from '@/features/sms/PurchasePickerSheet';
+import { useRequirePro } from '@/core/pro/useRequirePro';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
 import { usePageTour } from '@/features/onboarding/usePageTour';
 import { REPEATS, repeatOf, type RepeatName } from '@/core/utils/recurring';
@@ -87,6 +90,10 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   // A grouped transaction's category belongs to its group, and is changed there, while the group has other rows.
   const groupSize = useLiveQuery(async () => (tx?.groupId ? (await groupRows(tx.groupId)).length : 0), [tx?.groupId]);
   const grouped = (groupSize ?? 0) > 1;
+  // A purchase this income is taken off (a reimbursement, a refund): it's saved as money back on it, in its group.
+  const [offTarget, setOffTarget] = useState<Transaction | undefined>();
+  const [offPickOpen, setOffPickOpen] = useState(false);
+  const requirePro = useRequirePro();
   const [expr, setExpr] = useState<string>(tx ? String(tx.amount) : init.amount ? String(init.amount) : '');
   // Currency the user picked for the amount, and for what arrives in a transfer.
   const [curPick, setCurPick] = useState<string | undefined>(tx?.currency ?? init.currency);
@@ -204,7 +211,10 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
     setType(next);
     setPicking(null);
     // Money back is income; as an expense or a transfer it's an ordinary one.
-    if (next !== 'income') setMoneyBack(false);
+    if (next !== 'income') {
+      setMoneyBack(false);
+      setOffTarget(undefined);
+    }
     if (next !== 'transfer') {
       const list = next === 'income' ? incomeCats : expenseCats;
       if (!list?.some((c) => c.id === categoryId)) setCategoryId(undefined);
@@ -359,6 +369,8 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
         await saveRecurring(editingRule, { tx: record, ...REPEATS[repeat ?? 'monthly'], day: date, auto });
       } else if (due) {
         saved = await addOccurrence(due.r, due.day, record, rateFor);
+      } else if (offTarget && type === 'income') {
+        saved = await saveTakenOff(record, offTarget, tx?.id);
       } else if (instalPlan && account && isCreditCard(account)) {
         const feeNote = t('instalments.feeNote', { name: note.trim() || categoryName(category) });
         const options = toPlanOptions(instalPlan, account, expenseCats ?? [], feeNote);
@@ -522,8 +534,27 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
   };
   const pickCategory = (id: string) => {
     if (id !== categoryId) setSubcategoryId(undefined);
+    // Money taken off a purchase stays in the purchase's category: another one drops the link.
+    if (offTarget && id !== offTarget.categoryId) setOffTarget(undefined);
     setCategoryId(id);
     setPicking(null);
+  };
+
+  // Income can be taken off a saved purchase; not one that repeats, or that's part of a group already.
+  const canTakeOff = type === 'income' && !ruleMode && !due && !grouped && !tx?.recurringId;
+  const offCategory = offTarget && allCats?.find((c) => c.id === offTarget.categoryId);
+  const takeOffChip = () => {
+    if (!offTarget) return void requirePro(() => setOffPickOpen(true));
+    setOffTarget(undefined);
+    setMoneyBack(!!tx?.moneyBack);
+    if (!tx?.moneyBack && !incomeCats?.some((c) => c.id === categoryId)) setCategoryId(undefined);
+  };
+  const pickOffTarget = (target: Transaction) => {
+    setOffTarget(target);
+    setMoneyBack(true);
+    setCategoryId(target.categoryId);
+    setSubcategoryId(target.subcategoryId);
+    setRepeat(null);
   };
 
   const selectedAccountId = type === 'transfer' && picking === 'to' ? toAccountId : accountId;
@@ -766,7 +797,13 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
               {instalPlan ? instalmentChipLabel(t, instalPlan) : t('instalments.chip')}
             </button>
           )}
-          {!due && !instalPlan && !tx?.instalment && (
+          {canTakeOff && (
+            <button className={`b-editor__chip ${offTarget ? 'is-on' : ''}`} onClick={takeOffChip}>
+              <IonIcon icon={receiptOutline} />
+              {offTarget ? t('editor.takenOffChip', { name: offTarget.note || categoryName(offCategory) }) : t('sms.takeOff')}
+            </button>
+          )}
+          {!due && !instalPlan && !tx?.instalment && !offTarget && (
             <button className={`b-editor__chip ${repeat || linkedRule ? 'is-on' : ''}`} onClick={pickRepeat}>
               <IonIcon icon={repeatOutline} />
               {linkedRule ? t(`recurring.every.${repeatOf(linkedRule)}`) : repeat ? t(`recurring.every.${repeat}`) : t('recurring.repeat')}
@@ -786,6 +823,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
           )}
         </div>
         {withdrawal && <p className="b-editor__hint">{t('cards.cashInterestNote')}</p>}
+        {offTarget && <p className="b-editor__hint">{t('sms.moneyBackNote', { category: categoryName(offCategory) })}</p>}
       </div>
 
       {account && canInstal && (
@@ -803,6 +841,8 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
           onClose={() => setPlanOpen(false)}
         />
       )}
+
+      {canTakeOff && <PurchasePickerSheet isOpen={offPickOpen} onPick={pickOffTarget} onClose={() => setOffPickOpen(false)} />}
 
       <IonModal className="b-date-modal" isOpen={dateOpen} onDidDismiss={() => setDateOpen(false)}>
         <IonDatetime

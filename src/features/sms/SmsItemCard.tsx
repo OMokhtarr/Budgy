@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { IonIcon, useIonToast } from '@ionic/react';
-import { albumsOutline, checkmarkCircle, ellipseOutline } from 'ionicons/icons';
+import { albumsOutline, checkmarkCircle, ellipseOutline, receiptOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useConverter, useLocale, useMoney } from '@/core/contexts/SettingsContext';
@@ -36,6 +36,8 @@ interface Props {
   onPlan(plan: InstalmentChoice | undefined): void;
   onPickAccount(): void;
   onPickCategory(): void;
+  /** Money in only: take it off a saved purchase (a refund, cashback, or a share paid back). */
+  onTakeOff?(): void;
   /** While several texts are being picked, a tap toggles the card instead of opening the editor. */
   selecting: boolean;
   selected: boolean;
@@ -51,7 +53,7 @@ const only = (fn: () => void) => (e: MouseEvent) => {
 
 /** One bank text on the review screen: confirm or dismiss it here, or tap it to open the editor pre-filled. */
 export default function SmsItemCard(props: Props) {
-  const { item, choice, account, category, person, accounts, categories, onPlan, onPickAccount, onPickCategory, selecting, selected, onSelect } = props;
+  const { item, choice, account, category, person, accounts, categories, onPlan, onPickAccount, onPickCategory, onTakeOff, selecting, selected, onSelect } = props;
   const { t } = useTranslation();
   const locale = useLocale();
   const money = useMoney();
@@ -227,6 +229,12 @@ export default function SmsItemCard(props: Props) {
                 >
                   <IonIcon icon={albumsOutline} />
                   {instal ? instalmentChipLabel(t, instal) : t('instalments.chip')}
+                </button>
+              )}
+              {incoming && !person && onTakeOff && (
+                <button className="b-smschip is-empty" onClick={only(onTakeOff)} disabled={busy}>
+                  <IonIcon icon={receiptOutline} />
+                  {t('sms.takeOff')}
                 </button>
               )}
             </div>
