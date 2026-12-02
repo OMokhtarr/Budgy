@@ -75,6 +75,14 @@ describe('parseSms review cases', () => {
     expect(t('Cashback of EGP 50.00 has been credited')).toMatchObject({ status: 'understood', direction: 'in', amount: 50 });
     expect(t('تم شحن رصيد 50 جنيه').status).toBe('unreadable');
   });
+  it('reads cashback that arrived, and still drops cashback offers', () => {
+    expect(t('Cashback of EGP 50.00 has been added to your card **4821'))
+      .toMatchObject({ status: 'understood', direction: 'in', amount: 50, digits: '4821' });
+    expect(t('You earned EGP 25.00 cashback from AMAZON')).toMatchObject({ status: 'understood', direction: 'in', amount: 25, merchant: 'AMAZON' });
+    expect(t('Cashback EGP 30.00 from TALABAT was returned to your account')).toMatchObject({ status: 'understood', direction: 'in', amount: 30 });
+    expect(t('Earn EGP 100 cashback on your next purchase')).toEqual({ status: 'ignored', reason: 'promo' });
+    expect(t('Get EGP 50 cashback when you spend EGP 500 or more')).toEqual({ status: 'ignored', reason: 'promo' });
+  });
   it('still drops OTPs that quote a purchase', () => {
     expect(t('Your OTP for purchase of EGP 450.00 at AMAZON is 482913')).toEqual({ status: 'ignored', reason: 'otp' });
     expect(t('رمز التحقق لعملية شراء بمبلغ 450 جنيه هو 4821')).toEqual({ status: 'ignored', reason: 'otp' });
