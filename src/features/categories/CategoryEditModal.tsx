@@ -5,7 +5,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { alive, db, nextCategoryOrder, softDelete } from '@/core/db/db';
 import { useNames } from '@/core/db/hooks';
-import { useSettings } from '@/core/contexts/SettingsContext';
+import { CURRENCIES, useConverter, useSettings } from '@/core/contexts/SettingsContext';
+import { roundTo } from '@/core/utils/currency';
 import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import { cleanSubcategories } from '@/core/utils/subcategories';
 import IconColorPicker from '@/shared/components/IconColorPicker';
@@ -26,7 +27,8 @@ const KINDS: CategoryKind[] = ['expense', 'income', 'both'];
 
 export default function CategoryEditModal({ isOpen, category, kind, onClose }: Props) {
   const { t } = useTranslation();
-  const { currency } = useSettings();
+  const { currency: base } = useSettings();
+  const conv = useConverter();
   const { categoryName } = useNames();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
@@ -35,6 +37,8 @@ export default function CategoryEditModal({ isOpen, category, kind, onClose }: P
   const [icon, setIcon] = useState('cart');
   const [color, setColor] = useState('#10b981');
   const [budget, setBudget] = useState('');
+  /** The category's own currency; '' follows the main one. */
+  const [catCurrency, setCatCurrency] = useState('');
   const [catKind, setCatKind] = useState<CategoryKind>(kind);
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
 
@@ -44,11 +48,24 @@ export default function CategoryEditModal({ isOpen, category, kind, onClose }: P
     setIcon(category?.icon ?? (kind === 'income' ? 'briefcase' : 'cart'));
     setColor(category?.color ?? '#10b981');
     setBudget(category?.budget ? String(category.budget) : '');
+    setCatCurrency(category?.currency && category.currency !== base ? category.currency : '');
     setCatKind(category?.kind ?? kind);
     setSubcategories(category?.subcategories ?? []);
-  }, [isOpen, category, kind, categoryName]);
+  }, [isOpen, category, kind, categoryName, base]);
 
   const hasBudget = catKind !== 'income';
+  const shownCurrency = catCurrency || base;
+  // The main currency, then the rest; a currency from a restored backup stays on offer.
+  const currencyChoices = [...new Set([...(catCurrency ? [catCurrency] : []), ...CURRENCIES])].filter((c) => c !== base);
+
+  /** Picks the category's currency; a budget already typed is converted to it when the rate is known. */
+  const pickCurrency = (next: string) => {
+    const b = parseNumber(budget);
+    const to = next || base;
+    const converted = b > 0 ? conv.convert(b, shownCurrency, to) : undefined;
+    if (converted != null) setBudget(String(roundTo(converted, to)));
+    setCatCurrency(next);
+  };
 
   const save = async () => {
     const trimmed = name.trim();
@@ -71,6 +88,7 @@ export default function CategoryEditModal({ isOpen, category, kind, onClose }: P
       color,
       kind: catKind,
       budget: hasBudget && b > 0 ? b : undefined,
+      currency: catCurrency && catCurrency !== base ? catCurrency : undefined,
       subcategories: subs.length ? subs : undefined,
     };
     if (category?.id != null) {
@@ -146,9 +164,19 @@ export default function CategoryEditModal({ isOpen, category, kind, onClose }: P
             </div>
             <div className="b-muted" style={{ fontSize: 12.5, margin: '6px 4px 0' }}>{t(`categories.kindHint.${catKind}`)}</div>
           </div>
+          <label className="b-field">
+            <span>{t('categories.currency')}</span>
+            <select className="b-input" value={catCurrency} onChange={(e) => pickCurrency(e.target.value)}>
+              <option value="">{t('categories.mainCurrency', { currency: base })}</option>
+              {currencyChoices.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <div className="b-muted" style={{ fontSize: 12.5, margin: '6px 4px 0' }}>{t('categories.currencyHint')}</div>
+          </label>
           {hasBudget && (
             <label className="b-field">
-              <span>{t('categories.monthlyBudget', { currency })}</span>
+              <span>{t('categories.monthlyBudget', { currency: shownCurrency })}</span>
               <input
                 className="b-input b-num"
                 inputMode="decimal"

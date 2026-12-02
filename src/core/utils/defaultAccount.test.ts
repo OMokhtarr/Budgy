@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountSections, defaultAccountFor, filterAccountFor, splitMainAccounts } from './defaultAccount';
+import { accountHolding, accountSections, defaultAccountFor, filterAccountFor, splitMainAccounts } from './defaultAccount';
 import type { Account } from '@/shared/models';
 
 const account = (id: string, fields: Partial<Account> = {}): Account => ({
@@ -74,5 +74,24 @@ describe('accountSections', () => {
 
   it('has no sections for an empty list', () => {
     expect(accountSections([])).toEqual({ main: [], byType: [] });
+  });
+});
+
+describe('accountHolding', () => {
+  const egp = account('egp');
+  const usdSavings = account('usdSavings', { currency: 'USD', group: 'savings' });
+  const usdBank = account('usdBank', { currency: 'USD' });
+  const dual = account('dual', { currency2: 'USD' });
+  it('keeps the preferred account when it holds the currency', () => {
+    expect(accountHolding([egp, usdBank, dual], 'USD', 'dual')).toBe('dual');
+  });
+  it('moves to an everyday account that holds it, before savings or debts', () => {
+    expect(accountHolding([egp, usdSavings, usdBank], 'USD', 'egp')).toBe('usdBank');
+  });
+  it('takes any account that holds it when no everyday one does', () => {
+    expect(accountHolding([egp, usdSavings], 'USD', 'egp')).toBe('usdSavings');
+  });
+  it('stays on the preferred account when none holds it', () => {
+    expect(accountHolding([egp], 'USD', 'egp')).toBe('egp');
   });
 });

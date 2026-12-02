@@ -1,4 +1,5 @@
 import type { Account, AccountType, Transaction, TxType } from '@/shared/models';
+import { currenciesOf, groupOf } from './currency';
 
 /**
  * The account a new transaction starts on: the one set as the default for its type, otherwise the last
@@ -27,6 +28,17 @@ export function filterAccountFor(
     .filter((t) => ids.has(t.accountId))
     .reduce<(typeof txs)[number] | undefined>((best, t) => (!best || t.createdAt > best.createdAt ? t : best), undefined);
   return latest?.accountId ?? defaultAccountFor(picked, type, undefined);
+}
+
+/**
+ * The account a new transaction in `currency` starts on (from a category with its own currency): `preferred` if it
+ * holds that currency, otherwise the first everyday account that does, otherwise any that does, otherwise `preferred`.
+ */
+export function accountHolding(accounts: Account[], currency: string, preferred: string | undefined): string | undefined {
+  const holds = (a: Account) => currenciesOf(a).includes(currency);
+  const own = accounts.find((a) => a.id === preferred);
+  if (own && holds(own)) return preferred;
+  return (accounts.find((a) => holds(a) && groupOf(a) === 'regular') ?? accounts.find(holds))?.id ?? preferred;
 }
 
 /** Splits a list into the built-in Cash In and Cash Out accounts and the rest, each keeping its order. */

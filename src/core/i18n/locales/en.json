@@ -83,6 +83,9 @@
     "newIncome": "New income category",
     "monthlyBudget": "Monthly budget ({{currency}})",
     "noBudget": "No budget",
+    "currency": "Currency",
+    "mainCurrency": "Main currency ({{currency}})",
+    "currencyHint": "Its total and budget show in this currency, and transactions added from it start in it.",
     "delete": "Delete category",
     "deleteTitle": "Delete category?",
     "deleteMessage": "This category will be removed.",
@@ -272,7 +275,11 @@
     "backspace": "Delete (hold to clear)",
     "currencyNotHeld": "{{account}} holds {{held}}. To match your statement, switch to {{held}} and enter the amount charged.",
     "moneyBack": "Money back",
-    "groupCategory": "This is part of a group: change its category from the group."
+    "groupCategory": "This is part of a group: change its category from the group.",
+    "takenOffChip": "Off: {{name}}",
+    "hiddenByFilter": "Saved to {{account}}, which isn't shown in Categories and Transactions. Tap Show to add it to the accounts filter.",
+    "hiddenBySwitch": "Saved to {{account}}. Its \"Display in expenses\" switch is off, so Categories and Transactions don't show it.",
+    "showIt": "Show"
   },
   "overview": {
     "noSubcategory": "No subcategory",

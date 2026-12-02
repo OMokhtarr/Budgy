@@ -18,9 +18,11 @@ const TOP_UP = /\b(recharge|top[- ]?up)\b|شحن/i;
 const OUT =
   /\b(debited|deducted|charged|purchased?|spent|sent|withdrawn|withdrawal|payment|paid|used for|was used)\b|\bfrom your (account|card)\b|خصم|سحب|شراء|مشتريات|دفع|سداد|تحويل صادر|استخدام بطاقت|من حسابك/i;
 const IN =
-  /\b(credited|deposited|deposit|received|refunded|refund|reversed|reversal)\b|\b(to|into) your account\b|إضافة|اضافة|إيداع|ايداع|استلام|استرداد|تحويل وارد|حوالة واردة|(إلى|الى|الي) حسابك/i;
+  /\b(credited|deposited|deposit|received|earned|refunded|refund|reversed|reversal)\b|\b(?:added|returned)\s+(?:to|into)\s+your\b|\b(to|into) your account\b|إضافة|اضافة|إيداع|ايداع|استلام|استرداد|تحويل وارد|حوالة واردة|(إلى|الى|الي) حسابك/i;
 /** Declined, upcoming or pending: money that didn't move, so the direction isn't trusted. */
 const NOT_DONE = /\b(declined|rejected|failed|unsuccessful|insufficient|will be|due|reminder|pending|statement)\b|سيتم|رفض|لم تتم|لم يتم|مستحق|تذكير|كشف حساب/i;
+/** Cashback on offer ("earn EGP 100 cashback on your next purchase"), not cashback that arrived. */
+const CASHBACK_OFFER = /\b(earn|get|enjoy)\b.{0,40}\bcash ?back\b/i;
 /** Words that make the next amount a balance or limit, not the transaction. */
 const BALANCE_WORD = /\b(balance|bal|avl|available|limit)\b|رصيد|المتاح/i;
 const MERCHANT = /(?:\bat|لدى|عند)\s+(.+?)(?=\s+on\s|\s+\d{1,2}[/-]\d{1,2}|\s+(?:using|with|via|is|was|for|card|pending)\b|\s+(?:باستخدام|بواسطة|بطاق|عبر)|\s+[*xX•#]{2,}|[.,،]|$)/i;
@@ -47,7 +49,7 @@ function ignoreReason(text: string, isTransaction: boolean, notDone: boolean): I
 }
 
 function directionOf(text: string): SmsDirection | undefined {
-  if (NOT_DONE.test(text)) return undefined;
+  if (NOT_DONE.test(text) || CASHBACK_OFFER.test(text)) return undefined;
   const out = OUT.test(text);
   const inn = IN.test(text);
   return out === inn ? undefined : out ? 'out' : 'in';

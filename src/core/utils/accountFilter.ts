@@ -38,6 +38,16 @@ export function resolveFilter(accounts: Account[], overrides: FilterOverrides) {
   return { selected, inTotal, inExpenses };
 }
 
+/**
+ * Why an account's expenses and income don't show in Categories and Transactions: it isn't picked in the filter
+ * ('filter': picking it there shows it), or it is but its "Display in expenses" switch is off ('switch').
+ * Undefined when they show.
+ */
+export function whyHidden(id: string, selected: Set<string>, inExpenses: Set<string>): 'filter' | 'switch' | undefined {
+  if (inExpenses.has(id)) return undefined;
+  return selected.has(id) ? 'switch' : 'filter';
+}
+
 /** Clears what the filter says about one account, so its switches decide again. */
 export function forgetAccount(overrides: FilterOverrides, id: string): FilterOverrides {
   return { add: overrides.add.filter((x) => x !== id), remove: overrides.remove.filter((x) => x !== id) };

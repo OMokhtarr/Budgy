@@ -480,6 +480,7 @@ export default function SmsReviewPage() {
                     onPlan={(plan) => setPick(item.fingerprint, { instalments: plan })}
                     onPickAccount={() => openPicker(item, 'account')}
                     onPickCategory={() => openPicker(item, 'category')}
+                    onTakeOff={item.direction === 'in' ? () => void requirePro(() => startTakeOff([item.fingerprint])) : undefined}
                     selecting={selecting}
                     selected={selected.has(item.fingerprint)}
                     onSelect={item.status === 'understood' ? () => toggle(item) : undefined}
