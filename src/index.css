@@ -514,6 +514,8 @@ ion-toolbar.b-toolbar {
   white-space: nowrap;
   margin-top: 2px;
 }
+/* A longer line that wraps instead of being cut, e.g. what an account keeps for savings */
+.b-row__sub--wrap { white-space: normal; }
 
 .b-row__amount {
   font-weight: 700;
@@ -755,6 +757,10 @@ ion-toolbar.b-toolbar {
   color: var(--b-text);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
+
+/* Pills that can be many (account names): they wrap onto more lines instead of squeezing */
+.b-pills--wrap { flex-wrap: wrap; }
+.b-pills--wrap button { flex: 1 1 auto; white-space: nowrap; }
 
 /* ─── Transaction editor (bottom sheet) ────────────────────────────────────── */
 ion-modal.b-editor-modal {
