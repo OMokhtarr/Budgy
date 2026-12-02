@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BudgyDB } from '@/core/db/db';
 import { buildTxRecord, saveTx } from '@/features/transactions/txRecord';
 import type { Account, Category, MerchantRule, SmsLink, SmsPending, Transaction } from '@/shared/models';
-import { addressKey, importText, linkIdOf, merchantKey, resolveImported, resolveSkipped, ruleIdOf, skipDuplicate, suggestFor } from './learning';
-import { findInstalmentMatch } from './duplicate';
+import { addressKey, importText, linkIdOf, merchantKey, resolveImported, resolveSkipped, ruleIdOf, linkDuplicate, suggestFor } from './learning';
+import { findInstalmentMatch, findManualDuplicate } from './duplicate';
 
 const database = new BudgyDB('t-learning');
 
@@ -58,7 +58,7 @@ describe('suggestFor', () => {
 const tx = (over: Partial<Transaction> = {}): Transaction =>
   ({ type: 'expense', amount: 50, currency: 'EGP', accountId: 'a1', categoryId: 'c1', subcategoryId: 's1', date: '2026-11-01T10:00:00.000Z', createdAt: 'x', ...over }) as Transaction;
 
-describe('skipDuplicate', () => {
+describe('linkDuplicate', () => {
   const card = account('card', { type: 'card', credit: { statementDay: 25, dueDay: 20 } });
   const text = item({ fingerprint: 'fp-i4', amount: 1000, date: new Date(2026, 10, 25, 12).toISOString() });
   const charge = { type: 'expense' as const, amount: 1000, currency: 'EGP', accountId: 'card', date: text.date };
@@ -72,7 +72,7 @@ describe('skipDuplicate', () => {
       database,
     );
     await database.merchantRules.clear();
-    await skipDuplicate(text, { kind: 'instalment', tx: i4 }, database);
+    await linkDuplicate(text, { kind: 'instalment', tx: i4 }, database);
     expect((await database.transactions.get(i4.id!))?.smsFingerprint).toBe('fp-i4');
     expect((await database.transactions.get(i4.id!))?.instalment?.sms).toBe('fp-i4');
     // The bank's instalment wording ("INSTALMENT") would teach every later text this one plan's category.
@@ -90,7 +90,7 @@ describe('skipDuplicate', () => {
       undefined,
       database,
     );
-    await skipDuplicate(monthly, { kind: 'instalment', tx: i1 }, database);
+    await linkDuplicate(monthly, { kind: 'instalment', tx: i1 }, database);
     const after = await database.transactions.get(i1.id!);
     expect(after).toMatchObject({ smsFingerprint: 'fp-buy', instalment: { sms: 'fp-m1' } });
     expect(await database.smsSeen.get('fp-m1')).toMatchObject({ outcome: 'duplicate' });
@@ -106,17 +106,42 @@ describe('skipDuplicate', () => {
       undefined,
       database,
     );
-    await skipDuplicate(late, { kind: 'instalment', tx: { ...i5, smsFingerprint: undefined, instalment: { planId: 'p', n: 5, of: 12 } } }, database);
+    await linkDuplicate(late, { kind: 'instalment', tx: { ...i5, smsFingerprint: undefined, instalment: { planId: 'p', n: 5, of: 12 } } }, database);
     expect((await database.transactions.get(i5.id!))?.smsFingerprint).toBe('fp-first');
     expect(await database.smsSeen.get('fp-late')).toMatchObject({ outcome: 'duplicate' });
   });
 
-  it('records a hand-entered match, or none, as a duplicate', async () => {
+  it('records no match as a duplicate', async () => {
     const other = item({ fingerprint: 'fp-dup' });
     await database.smsPending.put(other);
-    await skipDuplicate(other, undefined, database);
+    await linkDuplicate(other, undefined, database);
     expect(await database.smsSeen.get('fp-dup')).toMatchObject({ outcome: 'duplicate' });
     expect(await database.smsPending.get('fp-dup')).toBeUndefined();
+  });
+
+  it('links a hand-entered match: the text, the sender’s account and the shop’s category', async () => {
+    await database.merchantRules.clear();
+    await database.smsLinks.clear();
+    const text1 = item({ fingerprint: 'fp-hand' });
+    await database.smsPending.put(text1);
+    const typed = await saveTx({ type: 'expense', amount: 50, currency: 'EGP', accountId: 'bank', categoryId: 'food', date: text1.date, createdAt: 'x' }, undefined, database);
+    await linkDuplicate(text1, { kind: 'manual', tx: typed }, database);
+    expect((await database.transactions.get(typed.id!))?.smsFingerprint).toBe('fp-hand');
+    expect(await database.smsPending.get('fp-hand')).toBeUndefined();
+    expect(await database.smsLinks.get(await linkIdOf('CIB', '4821'))).toMatchObject({ accountId: 'bank' });
+    expect(await database.merchantRules.get(await ruleIdOf('Carrefour Maadi 0231', 'expense'))).toMatchObject({ merchant: 'CARREFOUR MAADI', categoryId: 'food' });
+    // A second identical text no longer matches it.
+    expect(await findManualDuplicate({ type: 'expense', amount: 50, currency: 'EGP', accountId: 'bank', date: text1.date }, database)).toBeUndefined();
+  });
+
+  it('records the text as a duplicate when the match was linked to another text meanwhile', async () => {
+    const text2 = item({ fingerprint: 'fp-second' });
+    await database.smsPending.put(text2);
+    const typed = await saveTx({ type: 'expense', amount: 50, currency: 'EGP', accountId: 'bank', categoryId: 'food', date: text2.date, smsFingerprint: 'fp-first', createdAt: 'x' }, undefined, database);
+    await linkDuplicate(text2, { kind: 'manual', tx: { ...typed, smsFingerprint: undefined } }, database);
+    expect((await database.transactions.get(typed.id!))?.smsFingerprint).toBe('fp-first');
+    expect(await database.smsSeen.get('fp-second')).toMatchObject({ outcome: 'duplicate' });
+    expect(await database.smsPending.get('fp-second')).toBeUndefined();
   });
 });
 

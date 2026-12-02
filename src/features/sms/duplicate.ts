@@ -2,7 +2,7 @@ import { alive, db, type BudgyDB } from '@/core/db/db';
 import { isCreditCard, statementFor } from '@/core/utils/creditCard';
 import { addDays, dayKey, parseDayKey } from '@/core/utils/period';
 import type { TxDraft } from '@/features/transactions/txRecord';
-import type { Transaction } from '@/shared/models';
+import type { SmsPending, Transaction } from '@/shared/models';
 
 /** What a bank text is checked against: the transaction it would save. */
 export type DupeQuery = Pick<TxDraft, 'type' | 'amount' | 'currency' | 'accountId' | 'date'>;
@@ -10,11 +10,8 @@ export type DupeQuery = Pick<TxDraft, 'type' | 'amount' | 'currency' | 'accountI
 /** A transaction a text looks like it's already in: one entered by hand, or an instalment of a plan. */
 export type Duplicate = { kind: 'manual' | 'instalment'; tx: Transaction };
 
-/**
- * A live hand-entered transaction (no smsFingerprint) with the same type, amount, currency and account on the same local
- * day. Instalments of a plan are left to `findInstalmentMatch`, which links the text to them.
- */
-export async function findManualDuplicate(d: DupeQuery, database: BudgyDB = db): Promise<Transaction | undefined> {
+/** Live hand-entered transactions (no smsFingerprint, not an instalment) of the same type, amount and currency on the same local day. */
+function sameDayHandEntered(d: Omit<DupeQuery, 'accountId'>, database: BudgyDB) {
   const start = parseDayKey(dayKey(new Date(d.date)));
   const end = addDays(start, 1);
   return database.transactions
@@ -27,9 +24,17 @@ export async function findManualDuplicate(d: DupeQuery, database: BudgyDB = db):
         !x.instalment &&
         x.type === d.type &&
         x.amount === d.amount &&
-        x.currency === d.currency &&
-        x.accountId === d.accountId,
-    )
+        x.currency === d.currency,
+    );
+}
+
+/**
+ * A live hand-entered transaction (no smsFingerprint) with the same type, amount, currency and account on the same local
+ * day. Instalments of a plan are left to `findInstalmentMatch`, which links the text to them.
+ */
+export function findManualDuplicate(d: DupeQuery, database: BudgyDB = db): Promise<Transaction | undefined> {
+  return sameDayHandEntered(d, database)
+    .filter((x) => x.accountId === d.accountId)
     .first();
 }
 
@@ -75,6 +80,19 @@ export async function findDuplicate(d: DupeQuery, database: BudgyDB = db, taken?
   if (manual) return { kind: 'manual', tx: manual };
   const instalment = await findInstalmentMatch(d, database, taken);
   return instalment ? { kind: 'instalment', tx: instalment } : undefined;
+}
+
+/**
+ * What a text's card shows as already added. With the card's account: as `findDuplicate`. With none picked yet (a
+ * sender Budgy doesn't know): a hand-entered match on any account, but only when there's exactly one.
+ */
+export async function findTextMatch(item: SmsPending, accountId: string | undefined, database: BudgyDB = db): Promise<Duplicate | undefined> {
+  const { amount, currency } = item;
+  if (item.status !== 'understood' || !(amount && amount > 0) || !currency) return undefined;
+  const d = { type: item.direction === 'in' ? ('income' as const) : ('expense' as const), amount, currency, date: item.date };
+  if (accountId) return findDuplicate({ ...d, accountId }, database);
+  const found = await sameDayHandEntered(d, database).limit(2).toArray();
+  return found.length === 1 ? { kind: 'manual', tx: found[0] } : undefined;
 }
 
 /** The alert's question for an instalment match, naming the plan by its note or else its category, when it has one. */

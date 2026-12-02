@@ -128,16 +128,27 @@ export async function importText(item: SmsPending, record: Omit<Transaction, 'id
 }
 
 /**
- * Skipped because it's already saved. A text that matches a planned instalment becomes that month's text: the
- * instalment is marked with it (so no later text matches it again) and takes its fingerprint, unless it already has a
- * purchase text's (instalment 1 of a plan bought by text), when the text is remembered as seen instead. The sender's
- * card is learned, but not a merchant rule: a bank's instalment wording would give every later text this plan's
- * category. Anything else is remembered as a duplicate.
+ * The text is already saved: it's linked to what it matched. A hand-entered transaction takes the text's fingerprint
+ * (so no later text matches it and a scan on another phone sees the text as imported), and the sender's account and the
+ * shop's category are learned as Confirm would. A text that matches a planned instalment becomes that month's text: the
+ * instalment is marked with it and takes its fingerprint, unless it already has a purchase text's (instalment 1 of a
+ * plan bought by text), when the text is remembered as seen instead; the sender's card is learned, but not a merchant
+ * rule: a bank's instalment wording would give every later text this plan's category. A match that is gone or was
+ * linked to another text meanwhile, or no match, leaves the text remembered as a duplicate.
  */
-export async function skipDuplicate(item: SmsPending, match: Duplicate | undefined, database: BudgyDB = db): Promise<void> {
-  if (match?.kind !== 'instalment') return resolveSkipped(item, 'duplicate', database);
-  const { linkId } = await lessonIdsOf(item, match.tx);
+export async function linkDuplicate(item: SmsPending, match: Duplicate | undefined, database: BudgyDB = db): Promise<void> {
+  if (!match) return resolveSkipped(item, 'duplicate', database);
   const tables = [database.transactions, database.smsLinks, database.merchantRules, database.smsPending, database.smsSeen];
+  if (match.kind === 'manual') {
+    const ids = await lessonIdsOf(item, match.tx);
+    return database.transaction('rw', tables, async () => {
+      const now = await database.transactions.get(match.tx.id!);
+      if (!now || !alive(now) || now.smsFingerprint) return resolveSkipped(item, 'duplicate', database);
+      await database.transactions.update(now.id!, { smsFingerprint: item.fingerprint });
+      await learn(database, item, { ...now, smsFingerprint: item.fingerprint }, ids);
+    });
+  }
+  const { linkId } = await lessonIdsOf(item, match.tx);
   await database.transaction('rw', tables, async () => {
     // Another text may have claimed it since the match was found (or it was deleted): then this one is just a duplicate.
     const now = await database.transactions.get(match.tx.id!);

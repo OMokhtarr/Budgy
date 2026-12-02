@@ -14,7 +14,7 @@ import InstalmentSheet, { instalmentChipLabel, type InstalmentChoice } from '@/f
 import { useLongPress } from '@/shared/hooks/useLongPress';
 import { iconFor } from '@/shared/icons';
 import type { Account, Category, SmsPending } from '@/shared/models';
-import { flowOf, importText, resolveImported, resolveSkipped, skipDuplicate } from './learning';
+import { flowOf, importText, resolveImported, resolveSkipped, linkDuplicate } from './learning';
 import { canInstalText, cardDraft, type CardChoice } from './review';
 import { useDuplicatePrompt } from './useDuplicatePrompt';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
@@ -94,7 +94,7 @@ export default function SmsItemCard(props: Props) {
     if (!draft) return;
     const { choice: answer, match } = await askDuplicate(draft);
     if (answer === 'cancel') return;
-    if (answer === 'skip') return skipDuplicate(item, match);
+    if (answer === 'skip') return linkDuplicate(item, match);
     if (instal && account) {
       const feeNote = t('instalments.feeNote', { name: item.merchant || categoryName(category) });
       // Saved once even if learning fails and Confirm is tapped again: the plan keeps the text's fingerprint.
@@ -134,7 +134,7 @@ export default function SmsItemCard(props: Props) {
       ),
       // The transaction is saved by then; trying again from the card won't save it twice.
       onSaved: (tx) => void resolveImported(item, tx).catch(failed),
-      onSkipped: (match) => void skipDuplicate(item, match).catch(failed),
+      onSkipped: (match) => void linkDuplicate(item, match).catch(failed),
     });
   };
 
