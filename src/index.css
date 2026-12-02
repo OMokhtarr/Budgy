@@ -2204,3 +2204,29 @@ ion-popover.b-popmenu { --width: 230px; }
   font-size: 18px;
   font-weight: 600;
 }
+
+/* Where a savings or investment account's money is kept */
+.b-keptsheet__hint { font-size: 13px; margin: 8px 4px 4px; }
+.b-keptsheet__row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.b-keptsheet__row > span { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-keptsheet__row .b-input { width: 140px; flex-shrink: 0; text-align: end; }
+.b-keptsheet__left { text-align: end; font-weight: 600; margin: 2px 4px 8px; }
+
+/* A filter chip with a button for where the account's money is kept */
+.b-acchip-wrap { position: relative; display: grid; min-width: 0; }
+.b-acchip-wrap > .b-acchip { padding-inline-end: 44px; }
+.b-acchip__kept {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--b-surface-2);
+  color: var(--c);
+  font-size: 17px;
+}

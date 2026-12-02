@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { IonIcon, IonModal } from '@ionic/react';
-import { closeOutline } from 'ionicons/icons';
+import { businessOutline, closeOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
 import { selectedByDefault } from '@/core/utils/accountFilter';
@@ -11,6 +11,8 @@ import { currenciesOf, groupOf } from '@/core/utils/currency';
 import { filterIcon, iconFor } from '@/shared/icons';
 import MoneyText from '@/shared/components/MoneyText';
 import type { Account, AccountGroup } from '@/shared/models';
+import { canPlace } from '@/core/utils/keptAt';
+import KeptAtSheet from './KeptAtSheet';
 
 const GROUPS: AccountGroup[] = ['regular', 'savings', 'debt'];
 
@@ -24,6 +26,7 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
   const { selected, setSelected } = useAccountFilter();
   // Changes are only applied on Done; the draft starts from the current selection each time the sheet opens.
   const [draft, setDraft] = useState<Set<string>>(new Set());
+  const [placing, setPlacing] = useState<Account | null>(null);
 
   const toggle = (id: string) =>
     setDraft((d) => {
@@ -39,8 +42,19 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
     onClose();
   };
 
-  // A balance line for each currency the account holds.
-  const chip = (a: Account) => (
+  // A balance line for each currency the account holds; a savings account or investment also says where it's kept.
+  const chip = (a: Account) =>
+    canPlace(a) ? (
+      <div key={a.id} className="b-acchip-wrap">
+        {toggleChip(a)}
+        <button className="b-acchip__kept" style={{ '--c': a.color } as CSSProperties} onClick={() => setPlacing(a)} aria-label={t('kept.button')}>
+          <IonIcon icon={businessOutline} />
+        </button>
+      </div>
+    ) : (
+      toggleChip(a)
+    );
+  const toggleChip = (a: Account) => (
     <button
       key={a.id}
       className={`b-acchip ${draft.has(a.id!) ? 'is-on' : ''}`}
@@ -109,6 +123,7 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
           </button>
         </div>
       </div>
+      <KeptAtSheet account={placing} onClose={() => setPlacing(null)} />
     </IonModal>
   );
 }

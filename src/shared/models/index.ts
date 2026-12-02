@@ -24,6 +24,12 @@ export interface Synced {
   dirty?: 1;
 }
 
+/** Part of a savings account's money kept at an everyday account. */
+export interface KeptPart {
+  accountId: string;
+  amount: number;
+}
+
 export interface Account extends Synced {
   /** Built-in starting account. If set and `name` is empty, the translated label is shown. */
   key?: 'cashIn' | 'cashOut';
@@ -51,10 +57,12 @@ export interface Account extends Synced {
   order: number;
   createdAt: string;
   /**
-   * Savings accounts only: the everyday account the money is kept at (e.g. a bank). That account then shows it in its
-   * balance on the Accounts page; nothing is moved or counted twice.
+   * Savings accounts only: the everyday account the money is kept at (e.g. a bank), or with `keptParts` the one keeping
+   * what the parts leave. That account then shows it in its balance on the Accounts page; nothing is moved or counted twice.
    */
   keptAt?: string;
+  /** Savings accounts only: fixed amounts (in the account's main currency) kept at other everyday accounts. */
+  keptParts?: KeptPart[];
   /** Set only on a 'card' account that is a credit card; a card without it is a debit card. */
   credit?: CreditCard;
 }
