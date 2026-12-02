@@ -28,6 +28,8 @@ export interface Synced {
 export interface KeptPart {
   accountId: string;
   amount: number;
+  /** The savings account's currency the amount is in; absent = its main one. */
+  currency?: string;
 }
 
 export interface Account extends Synced {
@@ -61,8 +63,13 @@ export interface Account extends Synced {
    * what the parts leave. That account then shows it in its balance on the Accounts page; nothing is moved or counted twice.
    */
   keptAt?: string;
-  /** Savings accounts only: fixed amounts (in the account's main currency) kept at other everyday accounts. */
+  /** Savings accounts only: fixed amounts, each in one of the account's currencies, kept at other everyday accounts. */
   keptParts?: KeptPart[];
+  /**
+   * Savings accounts only: per currency, the everyday account keeping what the parts leave in it. When set it replaces
+   * `keptAt`; a currency missing from it stays with the savings account.
+   */
+  keptRest?: Record<string, string>;
   /** Set only on a 'card' account that is a credit card; a card without it is a debit card. */
   credit?: CreditCard;
 }

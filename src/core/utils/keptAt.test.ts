@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Amounts } from '@/shared/models';
-import { canKeep, canKeepPart, canPlace, keepersOf, keptAtOf, keptIn, keptShares, shownAmounts } from './keptAt';
+import { canKeep, canPlace, keepersOf, keptIn, keptShares, restAt, shownAmounts } from './keptAt';
 
 const acc = (id: string, over: Partial<Account> = {}): Account =>
   ({ id, name: id, type: 'bank', icon: 'bank', color: '#000', currency: 'EGP', initialBalance: 0, order: 0, createdAt: 'x', ...over }) as Account;
@@ -25,11 +25,12 @@ describe('canKeep', () => {
     expect(canKeep(acc('sadaqah'), sadaqah)).toBe(false);
   });
 
-  it('refuses an account missing one of the savings account’s currencies, which a part only needs the main one of', () => {
+  it('needs the account to hold the currency kept: the main one unless another is given', () => {
     const both = { id: 'x', currency: 'EGP', currency2: 'USD' };
-    expect(canKeep(cib, both)).toBe(false);
-    expect(canKeepPart(cib, both)).toBe(true);
-    expect(canKeepPart(acc('usd', { currency: 'USD' }), both)).toBe(false);
+    expect(canKeep(cib, both)).toBe(true);
+    expect(canKeep(cib, both, 'USD')).toBe(false);
+    expect(canKeep(acc('usd', { currency: 'USD' }), both)).toBe(false);
+    expect(canKeep(acc('usd', { currency: 'USD' }), both, 'USD')).toBe(true);
   });
 
   it('lets a debit card keep it', () => {
@@ -37,17 +38,33 @@ describe('canKeep', () => {
   });
 });
 
-describe('keptAtOf', () => {
+describe('restAt', () => {
   it('finds the account a savings account is kept at', () => {
-    expect(keptAtOf(sadaqah, [cib, sadaqah])?.id).toBe('cib');
+    expect(restAt(sadaqah, [cib, sadaqah])?.id).toBe('cib');
   });
 
   it('stands alone when the account no longer fits, or it isn’t savings', () => {
-    expect(keptAtOf(sadaqah, [{ ...cib, archived: true }, sadaqah])).toBeUndefined();
-    expect(keptAtOf(sadaqah, [sadaqah])).toBeUndefined();
-    expect(keptAtOf({ ...sadaqah, group: undefined, type: 'bank' }, [cib])).toBeUndefined();
-    expect(keptAtOf({ ...sadaqah, group: 'debt' }, [cib])).toBeUndefined();
-    expect(keptAtOf({ ...sadaqah, archived: true }, [cib])).toBeUndefined();
+    expect(restAt(sadaqah, [{ ...cib, archived: true }, sadaqah])).toBeUndefined();
+    expect(restAt(sadaqah, [sadaqah])).toBeUndefined();
+    expect(restAt({ ...sadaqah, group: undefined, type: 'bank' }, [cib])).toBeUndefined();
+    expect(restAt({ ...sadaqah, group: 'debt' }, [cib])).toBeUndefined();
+    expect(restAt({ ...sadaqah, archived: true }, [cib])).toBeUndefined();
+  });
+
+  it('picks the account set for each currency, which replaces keptAt', () => {
+    const dollars = acc('dollars', { currency: 'USD' });
+    const both = acc('both', { group: 'savings', currency2: 'USD', keptAt: 'cib', keptRest: { USD: 'dollars' } });
+    const all = [cib, dollars, both];
+    expect(restAt(both, all, 'EGP')).toBeUndefined();
+    expect(restAt(both, all, 'USD')?.id).toBe('dollars');
+    expect(restAt({ ...both, keptRest: { USD: 'cib' } }, all, 'USD')).toBeUndefined();
+  });
+
+  it('keeps an older keptAt for the currencies its account holds, and any other currency with the main one', () => {
+    const both = acc('both', { group: 'savings', currency2: 'USD', keptAt: 'cib' });
+    expect(restAt(both, [cib, both], 'EGP')?.id).toBe('cib');
+    expect(restAt(both, [cib, both], 'USD')).toBeUndefined();
+    expect(restAt(both, [cib, both], 'EUR')?.id).toBe('cib');
   });
 });
 
@@ -70,6 +87,28 @@ describe('keptShares', () => {
     const two = { ...split, keptParts: [{ accountId: 'nbe', amount: 10000 }, { accountId: 'cib', amount: 10000 }], keptAt: undefined };
     expect(keptShares(two, [cib, nbe, two], { EGP: 12000 })).toEqual(new Map([['nbe', { EGP: 10000 }], ['cib', { EGP: 2000 }]]));
     expect(keptShares(two, [cib, nbe, two], { EGP: -50 })).toEqual(new Map());
+  });
+
+  it('splits each currency on its own, with its parts and the account keeping its rest', () => {
+    const dollars = acc('dollars', { currency: 'USD' });
+    const both = acc('both', {
+      group: 'savings',
+      currency2: 'USD',
+      keptParts: [{ accountId: 'nbe', amount: 3000 }, { accountId: 'dollars', amount: 40, currency: 'USD' }],
+      keptRest: { EGP: 'cib', USD: 'dollars' },
+    });
+    expect(keptShares(both, [cib, nbe, dollars, both], { EGP: 5000, USD: 100 })).toEqual(
+      new Map([['nbe', { EGP: 3000 }], ['dollars', { USD: 100 }], ['cib', { EGP: 2000 }]]),
+    );
+  });
+
+  it('skips a part in a currency the account doesn’t hold, or at an account not holding it', () => {
+    const both = acc('both', {
+      group: 'savings',
+      currency2: 'USD',
+      keptParts: [{ accountId: 'cib', amount: 10, currency: 'USD' }, { accountId: 'cib', amount: 10, currency: 'EUR' }],
+    });
+    expect(keptShares(both, [cib, both], { EGP: 50, USD: 50, EUR: 50 })).toEqual(new Map());
   });
 
   it('skips a part at an account that no longer fits', () => {
@@ -96,6 +135,12 @@ describe('keepersOf', () => {
     const s = acc('s', { group: 'savings', keptParts: [{ accountId: 'nbe', amount: 5 }, { accountId: 'cib', amount: 5 }], keptAt: 'cib' });
     expect(keepersOf(s, [cib, nbe, s]).map((a) => a.id)).toEqual(['nbe', 'cib']);
     expect(keepersOf({ ...s, group: 'debt' }, [cib, nbe])).toEqual([]);
+  });
+
+  it('lists the account keeping each currency’s rest', () => {
+    const dollars = acc('dollars', { currency: 'USD' });
+    const both = acc('both', { group: 'savings', currency2: 'USD', keptRest: { EGP: 'cib', USD: 'dollars' } });
+    expect(keepersOf(both, [cib, dollars, both]).map((a) => a.id)).toEqual(['cib', 'dollars']);
   });
 });
 
