@@ -10,6 +10,28 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 11) — 2026-12-02
+
+**Release name:** `11 (1.0)`
+
+Money back from the purchase itself, and savings kept at banks split per bank and per currency (#70, #71, #72).
+Build with the same `.env.local` as build 10 (`VITE_PRO_GATE=test`), so the notes don't mention Budgy Pro.
+
+```
+<en-US>
+• Got money back for a purchase? Open it and tap Add money back. The list then shows what it cost and what it came to
+• Savings and investments: tap the bank button on the card to split the money between your banks, each currency on its own
+• A bank's balance includes the savings kept there, and your total counts them once, even when you filter to just that bank
+</en-US>
+<ar>
+• استرددت مالًا عن عملية شراء؟ افتحها واضغط "إضافة مبلغ مُسترد"، فتعرض القائمة ما كلّفته وما أصبحت عليه
+• المدخرات والاستثمارات: اضغط زر البنك على البطاقة لتوزيع المبلغ على بنوكك، كل عملة على حدة
+• يشمل رصيد البنك المدخرات المحفوظة فيه، ويحسبها الإجمالي مرة واحدة، حتى عند تصفية هذا البنك وحده
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 10) — 2026-12-02
 
 **Release name:** `10 (1.0)`
