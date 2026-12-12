@@ -20,6 +20,12 @@ describe('readNote', () => {
     expect(readNote('قهوة 45 جنيه')[0]).toMatchObject({ amount: 45, currency: 'EGP', words: ['قهوه'] });
   });
 
+  it('rest: the entry as typed, without the amount and currency', () => {
+    expect(readNote('Uber 120 visa')[0].rest).toBe('Uber visa');
+    expect(readNote('قهوة ٤٥ جنيه للشغل')[0].rest).toBe('قهوة للشغل');
+    expect(readNote('call mom')[0].rest).toBe('call mom');
+  });
+
   it('phone numbers are not amounts', () => {
     expect(readNote('call ahmed 01001234567')[0].amount).toBeUndefined();
   });

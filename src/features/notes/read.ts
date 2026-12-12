@@ -26,6 +26,8 @@ export interface Entry {
   amount?: number;
   /** Only when a currency is written next to the amount. */
   currency?: string;
+  /** The entry as typed, without the amount and its currency word. */
+  rest: string;
   /** `${words.join(' ')}#${n}`: n counts entries with the same words that day, from 1. */
   key: string;
 }
@@ -43,33 +45,37 @@ export function readNote(text: string): Entry[] {
   for (const part of text.split(SPLIT)) {
     const raw = part.trim();
     if (!raw) continue;
-    const { words, amount, currency } = readEntry(raw);
+    const { words, amount, currency, rest } = readEntry(raw);
     const base = words.join(' ');
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
-    entries.push({ raw, words, amount, currency, key: `${base}#${n}` });
+    entries.push({ raw, words, amount, currency, rest, key: `${base}#${n}` });
   }
   return entries;
 }
 
 /** The last number is the amount; a currency word right before or after it is the currency. */
-function readEntry(raw: string): Pick<Entry, 'words' | 'amount' | 'currency'> {
+function readEntry(raw: string): Pick<Entry, 'words' | 'amount' | 'currency' | 'rest'> {
   const text = toLatinDigits(raw);
   const numbers = [...text.matchAll(NUMBER)].filter((m) => !NOT_AMOUNT.test(m[0]));
   const last = numbers[numbers.length - 1];
   const amount = last ? parseAmount(last[0]) : NaN;
-  if (!last || !(amount > 0)) return { words: wordsOf(raw) };
+  if (!last || !(amount > 0)) return { words: wordsOf(raw), rest: raw };
+  // toLatinDigits keeps the length, so positions in `text` are positions in `raw`.
   let before = text.slice(0, last.index);
-  let after = text.slice(last.index! + last[0].length);
+  let afterStart = last.index! + last[0].length;
+  let after = text.slice(afterStart);
   let currency: string | undefined;
   const prev = /(\S+)\s*$/.exec(before);
   const next = /^\s*(\S+)/.exec(after);
   if (next && currencyOf(next[1])) {
     currency = currencyOf(next[1]);
     after = after.slice(next[0].length);
+    afterStart += next[0].length;
   } else if (prev && currencyOf(prev[1])) {
     currency = currencyOf(prev[1]);
     before = before.slice(0, prev.index);
   }
-  return { words: wordsOf(`${before} ${after}`), amount, currency };
+  const rest = `${raw.slice(0, before.length)} ${raw.slice(afterStart)}`.replace(/\s+/g, ' ').trim();
+  return { words: wordsOf(`${before} ${after}`), amount, currency, rest };
 }
