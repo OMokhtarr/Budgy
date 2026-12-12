@@ -24,7 +24,7 @@ export interface TourStep {
   union?: boolean;
 }
 
-export type TourId = 'categories' | 'accounts' | 'transactions' | 'overview' | 'editor' | 'settings' | 'sms' | 'notes';
+export type TourId = 'categories' | 'accounts' | 'transactions' | 'overview' | 'editor' | 'settings' | 'sms' | 'notes' | 'notesTable';
 
 export const TOURS: Record<TourId, TourStep[]> = {
   categories: [
@@ -41,7 +41,9 @@ export const TOURS: Record<TourId, TourStep[]> = {
   editor: [{ key: 'fromto' }, { key: 'keypad' }, { key: 'date' }, { key: 'note' }],
   settings: [{ key: 'currency' }, { key: 'tours' }],
   sms: [{ key: 'scan' }, { key: 'card', gesture: 'longPress' }],
-  notes: [{ key: 'day' }, { key: 'write' }, { key: 'switch' }, { key: 'row', gesture: 'swipe' }, { key: 'confirm' }],
+  notes: [{ key: 'day' }, { key: 'write' }, { key: 'switch' }],
+  // The table's own, the first time it shows rows: its targets aren't there on the note view.
+  notesTable: [{ key: 'row', gesture: 'swipe' }, { key: 'confirm' }],
 };
 
 export type TourRef = `${TourId}.${string}`;

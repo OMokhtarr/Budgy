@@ -30,16 +30,37 @@ export async function setNotMoney(day: string, key: string, on: boolean, databas
   });
 }
 
-/** Saves a row's draft as a transaction that carries its note entry. */
+/** Saves a row's draft as a transaction that carries its note entry. Already saved (a double tap): that one. */
 export function confirmDraft(draft: TxDraft, database: BudgyDB = db): Promise<Transaction> {
-  return saveTx(buildTxRecord(draft), undefined, database);
+  const ref = draft.noteEntry;
+  if (!ref) return saveTx(buildTxRecord(draft), undefined, database);
+  return database.transaction('rw', database.transactions, async () => {
+    const saved = await database.transactions
+      .where('noteEntry.day')
+      .equals(ref.day)
+      .filter((t) => alive(t) && t.noteEntry!.key === ref.key)
+      .first();
+    return saved ?? saveTx(buildTxRecord(draft), undefined, database);
+  });
 }
 
-/** Puts the entry on an existing transaction, unless it already carries one (then false). */
-export function linkEntry(txId: string, ref: NoteEntryRef, database: BudgyDB = db): Promise<boolean> {
+/** The day's note as it is now: its day and the keys of its entries. */
+export interface NoteKeys {
+  day: string;
+  keys: ReadonlySet<string>;
+}
+
+/** A transaction's entry was in this day's note but isn't any more (its words changed, or the line went). */
+const orphanOf = (t: Transaction, note: NoteKeys) => !!t.noteEntry && t.noteEntry.day === note.day && !note.keys.has(t.noteEntry.key);
+
+/**
+ * Puts the entry on an existing transaction (false when it can't): one with no entry, or whose entry has left the
+ * note (`keys`: the entries now in the note).
+ */
+export function linkEntry(txId: string, ref: NoteEntryRef, keys: ReadonlySet<string>, database: BudgyDB = db): Promise<boolean> {
   return database.transaction('rw', database.transactions, async () => {
     const tx = await database.transactions.get(txId);
-    if (!tx || !alive(tx) || tx.noteEntry) return false;
+    if (!tx || !alive(tx) || (tx.noteEntry && !orphanOf(tx, { day: ref.day, keys }))) return false;
     await database.transactions.update(txId, { noteEntry: ref });
     return true;
   });
@@ -51,10 +72,10 @@ export async function updateAmount(txId: string, amount: number, database: Budgy
 }
 
 /**
- * A live transaction with the same type, amount, currency and account on the same local day that isn't from a note:
- * entered by hand or added from a bank text.
+ * A live transaction with the same type, amount, currency and account on the same local day that no entry in a note
+ * holds: entered by hand, added from a bank text, or saved from an entry since reworded or removed from this note.
  */
-export function findNoteDuplicate(d: DupeQuery, database: BudgyDB = db): Promise<Transaction | undefined> {
+export function findNoteDuplicate(d: DupeQuery, note: NoteKeys, database: BudgyDB = db): Promise<Transaction | undefined> {
   const start = parseDayKey(dayKey(new Date(d.date)));
   const end = addDays(start, 1);
   return database.transactions
@@ -63,7 +84,7 @@ export function findNoteDuplicate(d: DupeQuery, database: BudgyDB = db): Promise
     .filter(
       (x) =>
         alive(x) &&
-        !x.noteEntry &&
+        (!x.noteEntry || orphanOf(x, note)) &&
         x.type === d.type &&
         x.amount === d.amount &&
         x.currency === d.currency &&

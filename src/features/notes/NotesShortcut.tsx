@@ -3,7 +3,7 @@ import { useHistory } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import type { NotesLocationState } from './NotesPage';
-import { isNotesShortcut } from './shortcutUrl';
+import { isNotesShortcut, notesShortcutTarget } from './shortcutUrl';
 
 /**
  * The Android home-screen shortcut: opens today's note with the cursor in it, whether the app was closed (launch
@@ -14,7 +14,7 @@ export default function NotesShortcut() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const open = (url: string | undefined) => {
-      if (isNotesShortcut(url)) history.push({ pathname: '/notes', state: { focus: true } });
+      if (isNotesShortcut(url)) history.push(notesShortcutTarget(new Date()));
     };
     void CapApp.getLaunchUrl().then((r) => open(r?.url));
     const sub = CapApp.addListener('appUrlOpen', (e) => open(e.url));

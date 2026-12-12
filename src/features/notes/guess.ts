@@ -38,6 +38,8 @@ export interface Guess {
   personId?: string;
   /** True = money went to the person. */
   lentOut?: boolean;
+  /** A lending word was written (with or without one person found): the row waits for the user. */
+  lending?: boolean;
   /** The entry as typed, minus the amount, currency and account word. */
   note: string;
 }
@@ -96,12 +98,20 @@ function clearWinner(scores: Map<string, number>): string | undefined {
   return top && top[1] >= MIN_SCORE && top[1] >= 2 * second ? top[0] : undefined;
 }
 
+/** Each name's words of 3+ letters, folded once per name (names are read for every entry of every note). */
+const nameWordsCache = new WeakMap<Named, Set<string>>();
+function nameWordsOf(n: Named): Set<string> {
+  let words = nameWordsCache.get(n);
+  if (!words) nameWordsCache.set(n, (words = new Set(n.names.flatMap(wordsOf).filter((w) => w.length >= 3))));
+  return words;
+}
+
 /** Ids whose names hold one of `words` (name words of 3+ letters), with the words that matched. */
 function nameMatches(words: string[], list: Named[], allowed: (id: string) => boolean): Map<string, Set<string>> {
   const found = new Map<string, Set<string>>();
   for (const n of list) {
     if (!allowed(n.id)) continue;
-    const nameWords = new Set(n.names.flatMap(wordsOf).filter((w) => w.length >= 3));
+    const nameWords = nameWordsOf(n);
     for (const w of words) {
       if (!nameWords.has(w)) continue;
       if (!found.has(n.id)) found.set(n.id, new Set());
@@ -217,6 +227,7 @@ export function guessEntry(e: Entry, ctx: GuessContext): Guess {
     personId,
     // "paid back" wins when both kinds of word are there.
     lentOut: personId ? !lentIn : undefined,
+    ...(lentOut || lentIn ? { lending: true } : {}),
     note,
   };
 }

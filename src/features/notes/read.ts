@@ -33,7 +33,7 @@ export interface Entry {
 }
 
 /** New lines, the Arabic comma, and a comma unless it has a digit on both sides ("1,500"). */
-const SPLIT = /\n|،|,(?!\d)|(?<!\d),/;
+const SPLIT = /\n|،|,(?!\d)|(?<!\d),/g;
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 /** 8 or more digits in a row with no marks: a phone number or a code, never money. */
 const NOT_AMOUNT = /^\d{8,}$/;
@@ -42,7 +42,17 @@ const NOT_AMOUNT = /^\d{8,}$/;
 export function readNote(text: string): Entry[] {
   const seen = new Map<string, number>();
   const entries: Entry[] = [];
-  for (const part of text.split(SPLIT)) {
+  // Split where the Latin-digit text splits ("١,٥٠٠" is one number), cutting the text as typed at the same places:
+  // toLatinDigits keeps the length.
+  const latin = toLatinDigits(text);
+  const parts: string[] = [];
+  let from = 0;
+  for (const m of latin.matchAll(SPLIT)) {
+    parts.push(text.slice(from, m.index));
+    from = m.index! + m[0].length;
+  }
+  parts.push(text.slice(from));
+  for (const part of parts) {
     const raw = part.trim();
     if (!raw) continue;
     const { words, amount, currency, rest } = readEntry(raw);

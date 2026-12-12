@@ -5,7 +5,7 @@ import { alive, db, noteIdOf } from '@/core/db/db';
 import { lastAccount } from '@/features/transactions/TransactionEditor';
 import type { Account, Category, Note, Transaction } from '@/shared/models';
 import { buildIndex, type GuessContext, type Named } from './guess';
-import { rowsOf, waitingCount } from './rows';
+import { waitingCounter } from './rows';
 
 /** The day's note: null when there is none yet, undefined while loading. */
 export function useNote(day: string): Note | null | undefined {
@@ -65,20 +65,15 @@ export function useGuessContext(): GuessContext | undefined {
   }, [data, i18n]);
 }
 
-/** Every note day with entries that need the user → how many (only days with some). */
-export function useWaitingByDay(): Map<string, number> | undefined {
+/** Every note day with entries that need the user → how many (only days with some). Only changed days are read again. */
+export function useWaitingByDay(ctx: GuessContext | undefined): Map<string, number> | undefined {
   const notes = useNotes();
-  const ctx = useGuessContext();
+  const counter = useMemo(() => waitingCounter(), []);
   const txs = useLiveQuery(() => db.transactions.where('noteEntry.day').above('').filter(alive).toArray());
   return useMemo(() => {
     if (!notes || !ctx || !txs) return undefined;
     const byDay = new Map<string, Transaction[]>();
     for (const t of txs) byDay.set(t.noteEntry!.day, [...(byDay.get(t.noteEntry!.day) ?? []), t]);
-    const out = new Map<string, number>();
-    for (const n of notes) {
-      const count = waitingCount(rowsOf(n, byDay.get(n.day) ?? [], ctx));
-      if (count) out.set(n.day, count);
-    }
-    return out;
-  }, [notes, ctx, txs]);
+    return counter(notes, byDay, ctx);
+  }, [notes, ctx, txs, counter]);
 }

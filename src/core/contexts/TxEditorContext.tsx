@@ -3,7 +3,8 @@ import { IonModal } from '@ionic/react';
 import type { Recurring, Transaction, TxType } from '@/shared/models';
 import type { RepeatName } from '@/core/utils/recurring';
 import TransactionEditor from '@/features/transactions/TransactionEditor';
-import type { Duplicate } from '@/features/sms/duplicate';
+import type { DupeQuery, Duplicate } from '@/features/sms/duplicate';
+import type { DuplicateAnswer } from '@/features/sms/useDuplicatePrompt';
 import type { InstalmentChoice } from '@/features/accounts/card/instalments';
 
 export interface EditorInit {
@@ -45,6 +46,8 @@ export interface EditorInit {
   instalments?: InstalmentChoice;
   /** The duplicate check's "Link", with what the text matched. */
   onSkipped?: (match?: Duplicate) => void;
+  /** Asked before a new transaction is saved, in place of the bank text check (e.g. a note's entry); "Link" → onSkipped. */
+  checkDuplicate?: (d: DupeQuery) => Promise<DuplicateAnswer>;
 }
 
 const TxEditorContext = createContext<(init?: EditorInit) => void>(() => {});

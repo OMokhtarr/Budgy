@@ -11,7 +11,7 @@ import { doneIcon, iconFor } from '@/shared/icons';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
 import type { Account, Transaction } from '@/shared/models';
 import { draftOf, txDateFor, type Row } from './rows';
-import { confirmDraft, findNoteDuplicate, linkEntry, setNotMoney, updateAmount } from './store';
+import { confirmDraft, findNoteDuplicate, linkEntry, setNotMoney, updateAmount, type NoteKeys } from './store';
 import { useNoteBatchDuplicatePrompt, useNoteDuplicatePrompt } from './useNoteDuplicatePrompt';
 
 /**
@@ -29,6 +29,8 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
   const lookups = useLookups();
 
   const ref = (row: Row) => ({ day, key: row.entry.key });
+  // The entries now in the note: a saved transaction whose entry isn't one of them may be the same money again.
+  const note: NoteKeys = { day, keys: new Set(rows.map((r) => r.entry.key)) };
   const draft = (row: Row) => draftOf(row, day, conv, accounts, new Date());
 
   /** The editor, filled in from the row; saving there confirms it. A saved row opens its transaction. */
@@ -44,7 +46,13 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       subcategoryId: guess.subcategoryId,
       note: guess.note,
       date: txDateFor(day, new Date()),
-      onSaved: (tx) => void linkEntry(tx.id!, ref(row)),
+      onSaved: (tx) => void linkEntry(tx.id!, ref(row), note.keys),
+      // Already in Budgy? Asked as ✓ asks; "Link" puts the entry on what it matched.
+      checkDuplicate: async (q) => {
+        const { choice, match } = await askDuplicate(q, note);
+        return { choice, match: match && { kind: 'manual', tx: match } };
+      },
+      onSkipped: (m) => void (m && linkEntry(m.tx.id!, ref(row), note.keys)),
     };
     if (guess.personId) {
       init.accountId = guess.lentOut ? guess.accountId : guess.personId;
@@ -68,9 +76,9 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
     run(async () => {
       const d = draft(row);
       if (!d) return edit(row);
-      const { choice, match } = await askDuplicate(d);
+      const { choice, match } = await askDuplicate(d, note);
       if (choice === 'keep') await confirmDraft(d);
-      else if (choice === 'skip' && match) await linkEntry(match.id!, ref(row));
+      else if (choice === 'skip' && match) await linkEntry(match.id!, ref(row), note.keys);
     });
 
   /** "Update": the saved transaction takes the note's amount; a different currency goes through the editor. */
@@ -92,7 +100,7 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       const taken = new Set<string>();
       const matches = new Map<Row, Transaction>();
       for (const { row, d } of drafts) {
-        const m = await findNoteDuplicate(d);
+        const m = await findNoteDuplicate(d, note);
         if (m && !taken.has(m.id!)) {
           taken.add(m.id!);
           matches.set(row, m);
@@ -104,7 +112,7 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       for (const { row, d } of drafts) {
         try {
           const m = matches.get(row);
-          if (choice === 'skip' && m) await linkEntry(m.id!, ref(row));
+          if (choice === 'skip' && m) await linkEntry(m.id!, ref(row), note.keys);
           else await confirmDraft(d);
           saved++;
         } catch (err) {
@@ -115,19 +123,21 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
     });
 
   const main = rows.filter((r) => r.state !== 'notMoney' && r.state !== 'notRead');
+  // The tour shows the swipe on the first row that has it.
+  const firstWaiting = main.find((r) => r.state === 'waiting');
   const unread = rows.filter((r) => r.state === 'notMoney' || r.state === 'notRead');
 
   return (
     <>
       {main.length > 0 && (
         <div className="b-card b-notes__rows">
-          {main.map((row, i) => (
-            <TableRow key={row.entry.key} row={row} first={i === 0} lookups={lookups} onEdit={edit} onConfirm={confirm} onUpdate={update} onSwipe={() => void setNotMoney(day, row.entry.key, true)} />
+          {main.map((row) => (
+            <TableRow key={row.entry.key} row={row} first={row === firstWaiting} lookups={lookups} onEdit={edit} onConfirm={confirm} onUpdate={update} onSwipe={() => void setNotMoney(day, row.entry.key, true)} />
           ))}
         </div>
       )}
       {ready.length > 0 && (
-        <button className="b-btn b-btn--primary b-notes__confirm" {...tourAttr('notes.confirm')} onClick={() => void confirmAll()} disabled={busy}>
+        <button className="b-btn b-btn--primary b-notes__confirm" {...tourAttr('notesTable.confirm')} onClick={() => void confirmAll()} disabled={busy}>
           {t('notes.confirmN', { count: ready.length })}
         </button>
       )}
@@ -154,7 +164,7 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
 
 interface TableRowProps {
   row: Row;
-  /** The first row: the tour points at it. */
+  /** The first waiting row: the tour points at it. */
   first?: boolean;
   lookups: ReturnType<typeof useLookups>;
   onEdit: (row: Row) => void;
@@ -207,7 +217,7 @@ function TableRow({ row, first, lookups, onEdit, onConfirm, onUpdate, onSwipe }:
   );
 
   const content = (
-    <div className={`b-row b-row--split b-notes__row is-${state}`} {...(first ? tourAttr('notes.row') : {})}>
+    <div className={`b-row b-row--split b-notes__row is-${state}`} {...(first ? tourAttr('notesTable.row') : {})}>
       <button className="b-row__tap" onClick={() => onEdit(row)}>
         {avatar}
         <div className="b-row__main">

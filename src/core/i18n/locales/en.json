@@ -707,7 +707,9 @@
         "switch": {
           "title": "See it as a table",
           "body": "Budgy reads your note and guesses the account and category."
-        },
+        }
+      },
+      "notesTable": {
         "row": {
           "title": "Confirm or skip",
           "body": "Tap ✓ to save. Swipe if it isn't money. Tap to change anything."

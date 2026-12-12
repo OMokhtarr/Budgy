@@ -135,13 +135,14 @@ async function addRest(first: Transaction | Omit<Transaction, 'id'>, planId: str
   const dates = instalmentDates(first.date, parts.length);
   const now = stamp();
   // One instalment per month, copied from the purchase (not its id or sync state); only the first keeps the bank
-  // text it came from.
+  // text or note entry it came from.
   const { id: _id, dirty: _dirty, deletedAt: _deleted, ...base } = first as Transaction;
   const rest = parts.slice(1).map((amount, i): Omit<Transaction, 'id'> => ({
     ...base,
     amount,
     date: dates[i + 1],
     smsFingerprint: undefined,
+    noteEntry: undefined,
     instalment: { planId, n: start + i + 1, of: o.months },
     createdAt: now,
     updatedAt: now,

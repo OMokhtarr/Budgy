@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Category, Transaction } from '@/shared/models';
 import { buildIndex, type GuessContext } from './guess';
-import { draftOf, rowsOf, txDateFor, waitingCount } from './rows';
+import { draftOf, rowsOf, txDateFor, waitingCount, waitingCounter } from './rows';
 
 const NOW = new Date(2026, 11, 12, 18, 30);
 const cat = (id: string, name: string): Category => ({ id, name, kind: 'expense', icon: 'other', color: '#000', order: 0 });
@@ -91,5 +91,44 @@ describe('txDateFor', () => {
   it('dates', () => {
     expect(txDateFor('2026-12-12', NOW)).toBe(NOW.toISOString());
     expect(txDateFor('2026-12-05', NOW)).toBe(new Date(2026, 11, 5, 12, 0).toISOString());
+  });
+});
+
+describe('fixes from review', () => {
+  it('a row saved as an instalment plan is done (the plan is the whole amount)', () => {
+    const plan = saved(DAY, 'phone#1', 1000, { instalment: { planId: 'p', n: 1, of: 12 } });
+    const [row] = rowsOf(note('phone 12000'), [plan], ctx);
+    expect(row.state).toBe('done');
+    expect(waitingCount([row])).toBe(0);
+  });
+
+  it("a lending word without one clear person waits, even when a category matched", () => {
+    const OMAR = acc('omar', 'Omar', { group: 'debt' });
+    const two: GuessContext = { ...ctx, accounts: [...ACCOUNTS, OMAR], accountNames: [...ctx.accountNames, { id: 'omar', names: ['Omar'] }] };
+    const [row] = rowsOf(note('lent ahmed and omar coffee 500'), [], two);
+    expect(row.guess.personId).toBeUndefined();
+    expect(row.ready).toBe(false);
+  });
+
+  it('waiting counts are worked out again only for the days that changed', () => {
+    let calls = 0;
+    const counter = waitingCounter((n, txs, c) => {
+      calls++;
+      return waitingCount(rowsOf(n, txs, c));
+    });
+    const a = { day: '2026-12-10', text: 'coffee 45' };
+    const b = { day: '2026-12-11', text: 'uber 120' };
+    expect([...counter([a, b], new Map(), ctx)]).toEqual([['2026-12-10', 1], ['2026-12-11', 1]]);
+    expect(calls).toBe(2);
+    // Typing on one day: only that day.
+    expect(counter([{ ...a }, { ...b, text: 'uber 120\ncoffee 45' }], new Map(), ctx).get('2026-12-11')).toBe(2);
+    expect(calls).toBe(3);
+    // A confirmation on a day: only that day.
+    const txs = new Map([[a.day, [saved(a.day, 'coffee#1', 45)]]]);
+    expect(counter([a, { ...b, text: 'uber 120\ncoffee 45' }], txs, ctx).has(a.day)).toBe(false);
+    expect(calls).toBe(4);
+    // New names or history: every day.
+    counter([a, { ...b, text: 'uber 120\ncoffee 45' }], txs, { ...ctx });
+    expect(calls).toBe(6);
   });
 });

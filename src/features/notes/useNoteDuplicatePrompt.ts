@@ -4,18 +4,18 @@ import { useTranslation } from 'react-i18next';
 import type { DupeQuery } from '@/features/sms/duplicate';
 import type { DuplicateChoice } from '@/features/sms/useDuplicatePrompt';
 import type { Transaction } from '@/shared/models';
-import { findNoteDuplicate } from './store';
+import { findNoteDuplicate, type NoteKeys } from './store';
 
 /**
  * Before a note entry is saved: is it already in Budgy (entered by hand or from a bank text)? Resolves 'keep' when
  * there's no match or the user adds it as new, 'skip' with the match when they link it, 'cancel' when they close.
  */
-export function useNoteDuplicatePrompt(): (d: DupeQuery) => Promise<{ choice: DuplicateChoice; match?: Transaction }> {
+export function useNoteDuplicatePrompt(): (d: DupeQuery, note: NoteKeys) => Promise<{ choice: DuplicateChoice; match?: Transaction }> {
   const { t } = useTranslation();
   const [presentAlert] = useIonAlert();
   return useCallback(
-    async (d) => {
-      const match = await findNoteDuplicate(d);
+    async (d, note) => {
+      const match = await findNoteDuplicate(d, note);
       if (!match) return { choice: 'keep' };
       return new Promise((resolve) => {
         presentAlert({

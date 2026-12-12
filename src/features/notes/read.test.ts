@@ -8,6 +8,13 @@ describe('readNote', () => {
     expect(readNote('قهوة ٤٥، تاكسي ١٢٠').map((e) => e.amount)).toEqual([45, 120]);
   });
 
+  it('Arabic digits with a Latin thousands comma stay one amount', () => {
+    const entries = readNote('ايجار ١,٥٠٠\nقهوة ٤٥');
+    expect(entries.map((e) => e.raw)).toEqual(['ايجار ١,٥٠٠', 'قهوة ٤٥']);
+    expect(entries[0].amount).toBe(1500);
+    expect(readNote('ايجار ١٬٥٠٠')[0].amount).toBe(1500);
+  });
+
   it('number formats', () => {
     expect(readNote('tip 12.5')[0].amount).toBe(12.5);
     expect(readNote('rent 1.500,50')[0].amount).toBe(1500.5);

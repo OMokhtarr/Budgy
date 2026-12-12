@@ -16,7 +16,7 @@ export interface Row {
   guess: Guess;
   /** The live transaction confirmed from this entry, if any. */
   tx?: Transaction;
-  /** Waiting, nothing missing, and not a loan: "Confirm N" saves it. */
+  /** Waiting, nothing missing, and not a loan (nor a lending word): "Confirm N" saves it. */
   ready: boolean;
 }
 
@@ -34,14 +34,15 @@ export function rowsOf(note: Pick<Note, 'day' | 'text' | 'notMoney'>, txs: Trans
     const guess = guessEntry(entry, ctx);
     const tx = byKey.get(entry.key);
     const state = stateOf(entry, tx, notMoney.has(entry.key));
-    const ready = state === 'waiting' && !guess.personId && complete(entry, guess);
+    const ready = state === 'waiting' && !guess.personId && !guess.lending && complete(entry, guess);
     return { entry, state, guess, tx, ready };
   });
 }
 
 function stateOf(entry: Entry, tx: Transaction | undefined, notMoney: boolean): RowState {
   if (tx) {
-    if (entry.amount === undefined) return 'done';
+    // Saved as an instalment plan: the transaction is one month, the note the whole price.
+    if (entry.amount === undefined || tx.instalment) return 'done';
     const sameCurrency = !entry.currency || entry.currency === tx.currency;
     return entry.amount === tx.amount && sameCurrency ? 'done' : 'changed';
   }
@@ -57,6 +58,41 @@ function complete(entry: Entry, guess: Guess): boolean {
 /** Rows that need the user: waiting (loans and "Pick category" too) and changed since saved. */
 export function waitingCount(rows: Row[]): number {
   return rows.filter((r) => r.state === 'waiting' || r.state === 'changed').length;
+}
+
+type NoteText = Pick<Note, 'day' | 'text' | 'notMoney'>;
+
+/** What a day's count depends on, besides the guess context: its text, "not money" keys and saved transactions. */
+function signatureOf(note: NoteText, txs: Transaction[]): string {
+  const saved = txs.map((t) => [t.id, t.noteEntry?.key, t.amount, t.currency, t.instalment ? 1 : 0, t.deletedAt ?? ''].join(':'));
+  return JSON.stringify([note.text, note.notMoney ?? [], saved]);
+}
+
+/**
+ * How many entries wait on each note day (only days with some), worked out again only for days whose note or
+ * transactions changed, or for all when the guess context did. `txsByDay`: live note transactions by their entry's day.
+ */
+export function waitingCounter(count: (note: NoteText, txs: Transaction[], ctx: GuessContext) => number = (n, txs, c) => waitingCount(rowsOf(n, txs, c))) {
+  let lastCtx: GuessContext | undefined;
+  let cache = new Map<string, { sig: string; n: number }>();
+  return (notes: NoteText[], txsByDay: Map<string, Transaction[]>, ctx: GuessContext): Map<string, number> => {
+    if (ctx !== lastCtx) {
+      cache = new Map();
+      lastCtx = ctx;
+    }
+    const out = new Map<string, number>();
+    const next = new Map<string, { sig: string; n: number }>();
+    for (const note of notes) {
+      const txs = txsByDay.get(note.day) ?? [];
+      const sig = signatureOf(note, txs);
+      const hit = cache.get(note.day);
+      const n = hit && hit.sig === sig ? hit.n : count(note, txs, ctx);
+      next.set(note.day, { sig, n });
+      if (n) out.set(note.day, n);
+    }
+    cache = next;
+    return out;
+  };
 }
 
 /** What ✓ saves; undefined while something is missing (amount, category, account, or the person's currency). */

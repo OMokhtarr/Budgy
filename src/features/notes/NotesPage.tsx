@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { IonContent, IonHeader, IonIcon, IonPage, IonToolbar, useIonViewWillEnter, useIonViewWillLeave } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -12,9 +12,11 @@ import { useRevealWhen } from '@/shared/splash';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
 import { usePageTour } from '@/features/onboarding/usePageTour';
 import DayBar from './DayBar';
+import { dayOnResume } from './days';
 import NoteTable from './NoteTable';
 import WaitingDaysSheet from './WaitingDaysSheet';
 import { useGuessContext, useNote, useNoteDays, useNoteTxs, useWaitingByDay } from './hooks';
+import type { GuessContext } from './guess';
 import { rowsOf, waitingCount } from './rows';
 import { saveNoteText } from './store';
 
@@ -37,7 +39,9 @@ export default function NotesPage() {
   const { t } = useTranslation();
   const days = useNoteDays();
   usePageTour(['notes'], { ready: !!days });
-  const waitingByDay = useWaitingByDay();
+  // One guess context for the page: the day's rows and the other days' counts.
+  const ctx = useGuessContext();
+  const waitingByDay = useWaitingByDay(ctx);
   const [daysOpen, setDaysOpen] = useState(false);
   const otherDays = [...(waitingByDay ?? [])].filter(([d]) => d !== day);
   const otherCount = otherDays.reduce((n, [, c]) => n + c, 0);
@@ -61,6 +65,20 @@ export default function NotesPage() {
     if (location.state?.day) setDay(location.state.day);
     if (location.state?.focus) setFocusKey(location.key);
   }, [location]);
+  // Left open on today past midnight: coming back shows the new today. Another day picked stays.
+  const pausedOn = useRef(today);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const subs = [
+      CapApp.addListener('pause', () => (pausedOn.current = dayKey(new Date()))),
+      CapApp.addListener('resume', () => {
+        const now = dayKey(new Date());
+        setDay((d) => dayOnResume(d, pausedOn.current, now));
+        rerender();
+      }),
+    ];
+    return () => subs.forEach((sub) => void sub.then((s) => s.remove()));
+  }, []);
 
   return (
     <IonPage>
@@ -73,7 +91,7 @@ export default function NotesPage() {
       <IonContent>
         <div className="b-page b-notes">
           {/* One per day: switching days saves the last one and starts fresh. */}
-          <NoteDay key={day} day={day} focus={!!focusKey} onFocused={() => setFocusKey(undefined)} waitingLine={waitingLine} />
+          <NoteDay key={day} day={day} ctx={ctx} focus={!!focusKey} onFocused={() => setFocusKey(undefined)} waitingLine={waitingLine} />
         </div>
         <WaitingDaysSheet isOpen={daysOpen} days={otherDays} onPick={setDay} onClose={() => setDaysOpen(false)} />
       </IonContent>
@@ -84,17 +102,21 @@ export default function NotesPage() {
 /** One day's note: the Note | Table switch and the view picked. */
 interface NoteDayProps {
   day: string;
+  ctx: GuessContext | undefined;
   focus: boolean;
   onFocused: () => void;
   waitingLine: ReactNode;
 }
 
-function NoteDay({ day, focus, onFocused, waitingLine }: NoteDayProps) {
+function NoteDay({ day, ctx, focus, onFocused, waitingLine }: NoteDayProps) {
   const { t } = useTranslation();
   const note = useNote(day);
   const txs = useNoteTxs(day);
-  const ctx = useGuessContext();
   const [view, setView] = useState<View>('note');
+  // Sent here to write (the shortcut): the note, not the table.
+  useEffect(() => {
+    if (focus) setView('note');
+  }, [focus]);
   const [draft, setDraft] = useState<string | undefined>(undefined);
   useRevealWhen(note !== undefined);
 
@@ -132,6 +154,8 @@ function NoteDay({ day, focus, onFocused, waitingLine }: NoteDayProps) {
     [day, draft, note?.notMoney, txs, ctx],
   );
   const waiting = rows ? waitingCount(rows) : 0;
+  // The table's tour, the first time it shows a row to confirm (its targets are only there).
+  usePageTour(['notesTable'], { ready: view === 'table' && !!rows?.some((r) => r.state === 'waiting') });
 
   return (
     <>

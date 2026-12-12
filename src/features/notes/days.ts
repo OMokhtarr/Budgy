@@ -13,3 +13,8 @@ export function nextDay(days: string[], current: string, today: string): string 
   for (const d of days) if (d > current && d <= today && (!found || d < found)) found = d;
   return found ?? (current < today ? today : undefined);
 }
+
+/** The day to show on coming back to the app: the new today if it was showing today when it left, else the same day. */
+export function dayOnResume(shown: string, todayThen: string, todayNow: string): string {
+  return shown === todayThen ? todayNow : shown;
+}
