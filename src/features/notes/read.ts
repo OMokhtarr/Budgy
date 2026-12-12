@@ -56,7 +56,7 @@ export function readNote(text: string): Entry[] {
 function readEntry(raw: string): Pick<Entry, 'words' | 'amount' | 'currency'> {
   const text = toLatinDigits(raw);
   const numbers = [...text.matchAll(NUMBER)].filter((m) => !NOT_AMOUNT.test(m[0]));
-  const last = numbers.at(-1);
+  const last = numbers[numbers.length - 1];
   const amount = last ? parseAmount(last[0]) : NaN;
   if (!last || !(amount > 0)) return { words: wordsOf(raw) };
   let before = text.slice(0, last.index);
