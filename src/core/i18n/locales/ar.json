@@ -15,7 +15,8 @@
     "categories": "الفئات",
     "transactions": "المعاملات",
     "overview": "نظرة عامة",
-    "settings": "الإعدادات"
+    "settings": "الإعدادات",
+    "notes": "ملاحظات"
   },
   "common": {
     "cancel": "إلغاء",
@@ -1116,5 +1117,10 @@
     "cardSoon_few": "مستحق بعد {{count}} أيام",
     "cardSoon_many": "مستحق بعد {{count}} يوماً",
     "cardSoon_other": "مستحق بعد {{count}} يوم"
+  },
+  "notes": {
+    "note": "الملاحظة",
+    "table": "الجدول",
+    "placeholder": "قهوة 45، أوبر 120 فيزا…"
   }
 }

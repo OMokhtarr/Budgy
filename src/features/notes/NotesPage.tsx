@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IonContent, IonHeader, IonPage, IonToolbar, useIonViewWillEnter, useIonViewWillLeave } from '@ionic/react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { App as CapApp } from '@capacitor/app';
+import { dayKey } from '@/core/utils/period';
+import AppHeader from '@/shared/components/AppHeader';
+import { useRevealWhen } from '@/shared/splash';
+import DayBar from './DayBar';
+import { useGuessContext, useNote, useNoteDays, useNoteTxs } from './hooks';
+import { rowsOf, waitingCount } from './rows';
+import { saveNoteText } from './store';
+
+/** Sent with a move to this page: open on `day` (else today); `focus` puts the cursor in the note. */
+export interface NotesLocationState {
+  day?: string;
+  focus?: boolean;
+}
+
+/** How long after the last keystroke the note is saved. */
+const SAVE_DELAY_MS = 400;
+
+type View = 'note' | 'table';
+
+export default function NotesPage() {
+  const today = dayKey(new Date());
+  const location = useLocation<NotesLocationState | undefined>();
+  const [day, setDay] = useState(location.state?.day ?? today);
+  const [focusKey, setFocusKey] = useState<string | undefined>(location.state?.focus ? location.key : undefined);
+  const days = useNoteDays();
+
+  // The screen always opens on today, unless it was sent to a day.
+  const arrival = useRef(location);
+  arrival.current = location;
+  useIonViewWillEnter(() => setDay(arrival.current.state?.day ?? dayKey(new Date())));
+  // A move here while the page is already showing (the home-screen shortcut, a day from elsewhere).
+  const applied = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (applied.current === location.key) return;
+    applied.current = location.key;
+    if (location.state?.day) setDay(location.state.day);
+    if (location.state?.focus) setFocusKey(location.key);
+  }, [location]);
+
+  return (
+    <IonPage>
+      <IonHeader className="ion-no-border">
+        <AppHeader />
+        <IonToolbar className="b-toolbar">
+          <DayBar day={day} today={today} days={days ?? []} onChange={setDay} />
+        </IonToolbar>
+      </IonHeader>
+      <IonContent>
+        <div className="b-page b-notes">
+          {/* One per day: switching days saves the last one and starts fresh. */}
+          <NoteDay key={day} day={day} focus={!!focusKey} onFocused={() => setFocusKey(undefined)} />
+        </div>
+      </IonContent>
+    </IonPage>
+  );
+}
+
+/** One day's note: the Note | Table switch and the view picked. */
+function NoteDay({ day, focus, onFocused }: { day: string; focus: boolean; onFocused: () => void }) {
+  const { t } = useTranslation();
+  const note = useNote(day);
+  const txs = useNoteTxs(day);
+  const ctx = useGuessContext();
+  const [view, setView] = useState<View>('note');
+  const [draft, setDraft] = useState<string | undefined>(undefined);
+  useRevealWhen(note !== undefined);
+
+  // Typing is saved a moment after it stops, and at once when leaving the day, the page or the app.
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const text = pending.current;
+    pending.current = null;
+    if (text !== null) void saveNoteText(day, text);
+  }, [day]);
+  useEffect(() => flush, [flush]);
+  useIonViewWillLeave(flush);
+  useEffect(() => {
+    const sub = CapApp.addListener('pause', flush);
+    return () => void sub.then((s) => s.remove());
+  }, [flush]);
+
+  // The saved text, unless the user has typed since (then theirs stays). Also brings in edits synced from another phone.
+  useEffect(() => {
+    if (note !== undefined && pending.current === null) setDraft(note?.text ?? '');
+  }, [note]);
+
+  const onType = (text: string) => {
+    setDraft(text);
+    pending.current = text;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, SAVE_DELAY_MS);
+  };
+
+  // Rows from the text as it is now, saved or not, so the count follows the typing.
+  const rows = useMemo(
+    () => (draft !== undefined && ctx && txs ? rowsOf({ day, text: draft, notMoney: note?.notMoney }, txs, ctx) : undefined),
+    [day, draft, note?.notMoney, txs, ctx],
+  );
+  const waiting = rows ? waitingCount(rows) : 0;
+
+  return (
+    <>
+      <div className="b-notes__bar">
+        <div className="b-pills b-notes__switch" role="tablist">
+          <button role="tab" aria-selected={view === 'note'} className={view === 'note' ? 'is-active' : ''} onClick={() => setView('note')}>
+            {t('notes.note')}
+          </button>
+          <button role="tab" aria-selected={view === 'table'} className={view === 'table' ? 'is-active' : ''} onClick={() => setView('table')}>
+            {t('notes.table')}
+            {waiting > 0 && <span className="b-notes__count b-num">{waiting}</span>}
+          </button>
+        </div>
+      </div>
+
+      {view === 'note' && draft !== undefined && (
+        <NoteText text={draft} onType={onType} focus={focus} onFocused={onFocused} placeholder={t('notes.placeholder')} />
+      )}
+    </>
+  );
+}
+
+interface NoteTextProps {
+  text: string;
+  onType: (text: string) => void;
+  /** Put the cursor in the note once (the home-screen shortcut), then `onFocused`. */
+  focus: boolean;
+  onFocused: () => void;
+  placeholder: string;
+}
+
+/** The note: a plain text area that grows with the text. Each line takes the direction of its own text (see the CSS). */
+function NoteText({ text, onType, focus, onFocused, placeholder }: NoteTextProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
+  useEffect(() => {
+    if (!focus) return;
+    ref.current?.focus();
+    onFocused();
+  }, [focus, onFocused]);
+  return (
+    <textarea
+      ref={ref}
+      className="b-card b-notes__paper"
+      dir="auto"
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => onType(e.target.value)}
+      spellCheck={false}
+    />
+  );
+}

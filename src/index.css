@@ -1951,6 +1951,53 @@ ion-fab-button.b-fab {
 
 .b-groupby { margin: 4px 0 8px; }
 
+/* ─── Notes ────────────────────────────────────────────────────────────────── */
+.b-notes__bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+/* Note | Table 3: small, centred, on one line */
+.b-notes__switch { display: inline-flex; border-radius: 999px; }
+.b-notes__switch button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.b-notes__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.b-notes__paper {
+  display: block;
+  width: 100%;
+  min-height: 45vh;
+  padding: 14px 16px;
+  resize: none;
+  overflow: hidden;
+  color: var(--b-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.9;
+  outline: none;
+  /* Each line takes the direction of its own text: English and Arabic lines in one note. */
+  unicode-bidi: plaintext;
+}
+.b-notes__paper::placeholder { color: var(--b-faint); }
+
 ion-popover.b-popmenu { --width: 230px; }
 
 /* ─── Bank texts (SMS review) ──────────────────────────────────────────────── */

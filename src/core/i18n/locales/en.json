@@ -15,7 +15,8 @@
     "categories": "Categories",
     "transactions": "Transactions",
     "overview": "Overview",
-    "settings": "Settings"
+    "settings": "Settings",
+    "notes": "Notes"
   },
   "common": {
     "cancel": "Cancel",
@@ -972,5 +973,10 @@
     "minimumAbout": "minimum about {{amount}}",
     "deniedTitle": "Notifications are off",
     "deniedMessage": "Allow notifications for Budgy in your phone's settings, then turn this on again."
+  },
+  "notes": {
+    "note": "Note",
+    "table": "Table",
+    "placeholder": "coffee 45, uber 120 visa…"
   }
 }
