@@ -6,11 +6,12 @@ import { TxEditorProvider } from '@/core/contexts/TxEditorContext';
 import { CloudProvider } from '@/core/cloud/CloudContext';
 import { ProProvider } from '@/core/pro/ProContext';
 import { LockProvider } from '@/core/lock/LockProvider';
-import { accountsIcon, categoriesIcon, overviewIcon, transactionsIcon } from '@/shared/icons';
+import { accountsIcon, categoriesIcon, notesIcon, overviewIcon, transactionsIcon } from '@/shared/icons';
 
 import AccountsPage from '@/features/accounts/AccountsPage';
 import CategoriesPage from '@/features/categories/CategoriesPage';
 import TransactionsPage from '@/features/transactions/TransactionsPage';
+import NotesPage from '@/features/notes/NotesPage';
 import OverviewPage from '@/features/overview/OverviewPage';
 import SettingsPage from '@/features/settings/SettingsPage';
 import ProfilePage from '@/features/profile/ProfilePage';
@@ -27,6 +28,7 @@ import type { OnboardingState } from '@/features/onboarding/onboardingStore';
 import BackupReminder from '@/features/data/BackupReminder';
 import AutoScan from '@/features/sms/AutoScan';
 import BackToExit from '@/features/navigation/BackToExit';
+import NotesShortcut from '@/features/notes/NotesShortcut';
 
 // No edge-swipe back between pages: back leaves a page on top of the tabs, or the app from a tab (BackToExit).
 setupIonicReact({ mode: 'ios', swipeBackEnabled: false });
@@ -50,6 +52,7 @@ export default function App({ onboarding }: { onboarding: OnboardingState | null
             <Route exact path="/accounts" component={AccountsPage} />
             <Route exact path="/categories" component={CategoriesPage} />
             <Route exact path="/transactions" component={TransactionsPage} />
+            <Route exact path="/notes" component={NotesPage} />
             <Route exact path="/overview" component={OverviewPage} />
             {/* Opened from the side menu */}
             <Route exact path="/settings" component={SettingsPage} />
@@ -77,6 +80,10 @@ export default function App({ onboarding }: { onboarding: OnboardingState | null
               <IonIcon icon={transactionsIcon} />
               <IonLabel>{t('tabs.transactions')}</IonLabel>
             </IonTabButton>
+            <IonTabButton tab="notes" href="/notes">
+              <IonIcon icon={notesIcon} />
+              <IonLabel>{t('tabs.notes')}</IonLabel>
+            </IonTabButton>
             <IonTabButton tab="overview" href="/overview">
               <IonIcon icon={overviewIcon} />
               <IonLabel>{t('tabs.overview')}</IonLabel>
@@ -89,6 +96,7 @@ export default function App({ onboarding }: { onboarding: OnboardingState | null
         <AutoRecurring />
         <PhoneReminders />
         <BackToExit />
+        <NotesShortcut />
       </TxEditorProvider>
       </TourProvider>
       </IonReactRouter>

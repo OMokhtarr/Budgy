@@ -35,6 +35,10 @@ describe('buildTxRecord', () => {
     expect(buildTxRecord(draft({ type: 'transfer', toAccountId: 'b', recurringId: 'r1' })).recurringId).toBe('r1');
   });
 
+  it('keeps noteEntry', () => {
+    expect(buildTxRecord(draft({ noteEntry: { day: 'd', key: 'k#1' } })).noteEntry).toEqual({ day: 'd', key: 'k#1' });
+  });
+
   it('keeps the group on an expense but never marks it money back', () => {
     const record = buildTxRecord(draft({ moneyBack: true, groupId: 'g' }));
     expect(record.groupId).toBe('g');

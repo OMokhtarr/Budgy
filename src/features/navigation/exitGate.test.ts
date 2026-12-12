@@ -37,7 +37,7 @@ describe('createBackToExit', () => {
 
 describe('backFallback', () => {
   it('asks to exit on the tabs', () => {
-    for (const tab of ['/accounts', '/categories', '/transactions', '/overview', '/', '/overview/']) {
+    for (const tab of ['/accounts', '/categories', '/transactions', '/notes', '/overview', '/', '/overview/']) {
       expect(backFallback(tab)).toBeNull();
     }
   });

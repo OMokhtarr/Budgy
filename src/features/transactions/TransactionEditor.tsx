@@ -24,6 +24,7 @@ import Bubble from '@/shared/components/Bubble';
 import { iconFor } from '@/shared/icons';
 import { useDuplicatePrompt } from '@/features/sms/useDuplicatePrompt';
 import { buildTxRecord, saveTx } from './txRecord';
+import { duplicateCheckFor } from './duplicateCheck';
 import { saveTakenOff } from './takeOff';
 import { moneyBackTotals } from './groups';
 import PurchasePickerSheet from '@/features/sms/PurchasePickerSheet';
@@ -362,8 +363,9 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
 
     let saved: Transaction | undefined;
     try {
-      if (fromBankText) {
-        const { choice, match } = await askDuplicate({ type, amount, currency, accountId, date: iso });
+      const ask = duplicateCheckFor(init, fromBankText, askDuplicate);
+      if (ask) {
+        const { choice, match } = await ask({ type, amount, currency, accountId, date: iso });
         if (choice === 'cancel') {
           saving.current = false;
           return;
@@ -395,6 +397,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
         groupId: tx?.groupId,
         recurringId: tx?.recurringId,
         instalment: tx?.instalment,
+        noteEntry: tx?.noteEntry,
         createdAt: tx?.createdAt,
       });
       if (ruleMode) {

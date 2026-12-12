@@ -51,6 +51,9 @@ export const categoriesIcon = lineIcon(
 export const transactionsIcon = lineIcon(
   `<path d='M9.5 7H20M9.5 12H20M9.5 17H20'/><circle cx='5' cy='12' r='1'/><circle cx='5' cy='17' r='1'/>${dot(5, 7)}`,
 );
+export const notesIcon = lineIcon(
+  `<rect x='5' y='3.5' width='14' height='17' rx='2.5'/><path d='M8.5 9h7M8.5 13h7M8.5 17h3'/>${dot(15.5, 17)}`,
+);
 export const overviewIcon = lineIcon(`<path d='M3.5 17l5-5 4 3 6.5-6.5M3.5 21h17'/>${dot(19.5, 8, 2)}`);
 
 // Period bar

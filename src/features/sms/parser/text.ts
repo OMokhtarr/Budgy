@@ -37,7 +37,7 @@ const NUMBER = /\d+(?:[.,]\d+)*/g;
 const NOT_MONEY_BEFORE = /[*xX•#:/-]/;
 
 /** "5,000.00" and "1.500,00": with both marks, the last one is the decimal point; otherwise as `parseNumber`. */
-function parseAmount(s: string): number {
+export function parseAmount(s: string): number {
   const dot = s.lastIndexOf('.');
   const comma = s.lastIndexOf(',');
   if (dot < 0 || comma < 0) return parseNumber(s);

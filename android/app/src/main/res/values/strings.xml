@@ -4,4 +4,6 @@
     <string name="title_activity_main">Budgy</string>
     <string name="package_name">com.budgymoney.app</string>
     <string name="custom_url_scheme">com.budgymoney.app</string>
+    <!-- The home-screen shortcut into today's note (xml/shortcuts.xml) -->
+    <string name="shortcut_notes">Notes</string>
 </resources>

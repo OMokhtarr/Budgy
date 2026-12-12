@@ -77,6 +77,12 @@ describe('instalments', () => {
     expect((await live()).length).toBe(3);
   });
 
+  it('only the first instalment keeps the note entry it was confirmed from', async () => {
+    const fromNote = { ...purchase, noteEntry: { day: '2026-01-31', key: 'phone#1' } };
+    const first = await createPlan(fromNote, { months: 3, feeNote: '', credit }, database);
+    expect((await live()).filter((t) => t.noteEntry).map((t) => t.id)).toEqual([first.id]);
+  });
+
   it('adds the fee as its own expense on the purchase day', async () => {
     await createPlan(purchase, { months: 3, fee: 50, feeCategoryId: 'bills', feeNote: 'Instalment fee · Phone', credit }, database);
     const fee = (await live()).find((t) => !t.instalment)!;

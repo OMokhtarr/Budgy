@@ -15,7 +15,8 @@
     "categories": "Categories",
     "transactions": "Transactions",
     "overview": "Overview",
-    "settings": "Settings"
+    "settings": "Settings",
+    "notes": "Notes"
   },
   "common": {
     "cancel": "Cancel",
@@ -693,6 +694,30 @@
           "title": "Handle texts in bulk",
           "body": "Long-press to select several. File them in one category, combine them, or take money off a purchase."
         }
+      },
+      "notes": {
+        "day": {
+          "title": "One note a day",
+          "body": "Go back to another day to jot what you spent then."
+        },
+        "write": {
+          "title": "Write it your way",
+          "body": "coffee 45, uber 120 visa. Commas or new lines, English or Arabic."
+        },
+        "switch": {
+          "title": "See it as a table",
+          "body": "Budgy reads your note and guesses the account and category."
+        }
+      },
+      "notesTable": {
+        "row": {
+          "title": "Confirm or skip",
+          "body": "Tap ✓ to save. Swipe if it isn't money. Tap to change anything."
+        },
+        "confirm": {
+          "title": "Save them all",
+          "body": "Confirm every row that's ready in one tap."
+        }
       }
     },
     "controls": {
@@ -715,6 +740,12 @@
       "replay": "Replay page tips",
       "replayToast": "Tips will show again as you visit each page.",
       "whatsNew": "What's new"
+    },
+    "releases": {
+      "notes": {
+        "title": "Notes",
+        "body": "Jot spending while you're out, then confirm it in a tap."
+      }
     }
   },
   "reminder": {
@@ -972,5 +1003,33 @@
     "minimumAbout": "minimum about {{amount}}",
     "deniedTitle": "Notifications are off",
     "deniedMessage": "Allow notifications for Budgy in your phone's settings, then turn this on again."
+  },
+  "notes": {
+    "note": "Note",
+    "table": "Table",
+    "placeholder": "coffee 45, uber 120 visa…",
+    "duplicateTitle": "Already added?",
+    "duplicateBody": "You have a transaction with the same amount, account and day. Link this entry to it, or add it as a new one?",
+    "batchDuplicateBody_one": "1 of these has the same amount, account and day as a transaction already in Budgy.",
+    "batchDuplicateBody_other": "{{count}} of these have the same amount, account and day as transactions already in Budgy.",
+    "notMoney": "Not money",
+    "itsMoney": "It's money",
+    "update": "Update",
+    "confirmN_one": "Confirm {{count}}",
+    "confirmN_other": "Confirm {{count}}",
+    "confirmed_one": "{{count}} saved",
+    "confirmed_other": "{{count}} saved",
+    "waitingOther_one": "{{count}} waiting on {{days}}",
+    "waitingOther_other": "{{count}} waiting on {{days}}",
+    "otherDays_one": "1 other day",
+    "otherDays_other": "{{count}} other days",
+    "waitingTitle": "Waiting on other days",
+    "waitingCount_one": "{{count}} waiting",
+    "waitingCount_other": "{{count}} waiting",
+    "notRead": "Not read",
+    "lent": "Lent",
+    "paidBack": "Paid back",
+    "saved": "Saved",
+    "tableEmpty": "Write in the note to see it here."
   }
 }

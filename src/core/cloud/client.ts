@@ -51,6 +51,7 @@ const CLOUD_TABLE: Record<SyncedTable, string> = {
   smsLinks: 'sms_links',
   merchantRules: 'merchant_rules',
   recurring: 'recurring',
+  notes: 'notes',
 };
 
 /** Keeps the HTTP status with the error, so sync can tell a rejected session (401) from other failures. */

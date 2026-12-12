@@ -15,6 +15,7 @@ function fakeServer() {
     smsLinks: new Map(),
     merchantRules: new Map(),
     recurring: new Map(),
+    notes: new Map(),
   };
   const server = { tables, settings: null as RemoteSettings | null, writes: 0 };
   const remote: Remote = {
@@ -276,6 +277,20 @@ describe('learned SMS links', () => {
     await B.sync();
     await A.sync();
     expect([(await aDb.smsLinks.get(nbe))?.accountId, (await bDb.smsLinks.get(nbe))?.accountId]).toEqual(['acc-b', 'acc-b']);
+  });
+
+  it('notes sync like other records', async () => {
+    const { remote } = fakeServer();
+    const aDb = new BudgyDB('notes-a');
+    const bDb = new BudgyDB('notes-b');
+    const A = phone(aDb, remote, { data: {}, dirty: false });
+    const B = phone(bDb, remote, { data: {}, dirty: false });
+    const id = await idFromKey('note|2026-12-12');
+    await aDb.notes.put({ id, day: '2026-12-12', text: 'coffee 45, uber 120 visa', notMoney: ['meeting at#1'] });
+    await A.sync();
+    await B.sync();
+    const note = await bDb.notes.get(id);
+    expect([note?.text, note?.notMoney]).toEqual(['coffee 45, uber 120 visa', ['meeting at#1']]);
   });
 
   it('clearLocal removes pending and seen texts', async () => {

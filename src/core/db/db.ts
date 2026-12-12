@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable, type Table, type Transaction as DexieTx } from 'dexie';
-import type { Account, Category, Flow, MerchantRule, Recurring, SmsLink, SmsPending, SmsSeen, Synced, Transaction } from '@/shared/models';
+import type { Account, Category, Flow, MerchantRule, Note, Recurring, SmsLink, SmsPending, SmsSeen, Synced, Transaction } from '@/shared/models';
 import { backupSettingsOf, savedCurrency, type BackupSettings } from '@/core/contexts/SettingsContext';
-import { newId } from '@/core/utils/id';
+import { idFromKey, newId } from '@/core/utils/id';
 import { stampAfter } from '@/core/utils/stamp';
 
 /**
@@ -26,6 +26,8 @@ export class BudgyDB extends Dexie {
   smsSeen!: Table<SmsSeen, string>;
   /** Transactions that come back on a schedule. Synced. */
   recurring!: EntityTable<Recurring, 'id'>;
+  /** One note per day, read into transactions on the Notes tab. Synced. */
+  notes!: EntityTable<Note, 'id'>;
 
   /** `name` is only changed by tests (two "devices" in one process). */
   constructor(name = 'budgy2') {
@@ -50,12 +52,22 @@ export class BudgyDB extends Dexie {
       transactions: 'id, updatedAt, dirty, date, type, accountId, toAccountId, categoryId, [type+date], smsFingerprint, recurringId',
       recurring: 'id, updatedAt, dirty',
     });
+    // v4: a note per day, and the transactions confirmed from its entries.
+    this.version(4).stores({
+      transactions: 'id, updatedAt, dirty, date, type, accountId, toAccountId, categoryId, [type+date], smsFingerprint, recurringId, noteEntry.day',
+      notes: 'id, updatedAt, dirty, day',
+    });
     for (const name of SYNCED_TABLES) stampWrites(this.table(name));
   }
 }
 
-export const SYNCED_TABLES = ['accounts', 'categories', 'transactions', 'smsLinks', 'merchantRules', 'recurring'] as const;
+export const SYNCED_TABLES = ['accounts', 'categories', 'transactions', 'smsLinks', 'merchantRules', 'recurring', 'notes'] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
+
+/** A day's note id ('YYYY-MM-DD'): the same on every phone, so two phones edit one note for the day. */
+export function noteIdOf(day: string): Promise<string> {
+  return idFromKey(`note|${day}`);
+}
 
 /** Transactions that apply changes downloaded by sync: they keep the cloud's stamps and aren't uploaded again. */
 const fromCloud = new WeakSet<DexieTx>();
@@ -432,9 +444,9 @@ export interface BackupFile {
   /**
    * 1 = before currencies were stored per account/transaction; 2 = before account groups;
    * 3 = before settings (main currency, exchange rates…) were included; 4 = before UUID ids;
-   * 5 = before learned SMS links and merchant rules; 6 = before recurring transactions.
+   * 5 = before learned SMS links and merchant rules; 6 = before recurring transactions; 7 = before notes.
    */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   exportedAt: string;
   accounts: Account[];
   categories: Category[];
@@ -442,22 +454,24 @@ export interface BackupFile {
   smsLinks?: SmsLink[];
   merchantRules?: MerchantRule[];
   recurring?: Recurring[];
+  notes?: Note[];
   settings?: Partial<BackupSettings>;
 }
 
 export async function exportBackup(settings: BackupSettings): Promise<BackupFile> {
-  const [accounts, categories, transactions, smsLinks, merchantRules, recurring] = await Promise.all([
+  const [accounts, categories, transactions, smsLinks, merchantRules, recurring, notes] = await Promise.all([
     db.accounts.filter(alive).toArray(),
     db.categories.filter(alive).toArray(),
     db.transactions.filter(alive).toArray(),
     db.smsLinks.filter(alive).toArray(),
     db.merchantRules.filter(alive).toArray(),
     db.recurring.filter(alive).toArray(),
+    db.notes.filter(alive).toArray(),
   ]);
   // Texts waiting for review (and dismissed ones) are never in a backup: they hold the message text.
   return {
     app: 'budgy',
-    version: 7,
+    version: 8,
     exportedAt: now(),
     accounts: accounts.map(withoutDirty),
     categories: categories.map(withoutDirty),
@@ -465,6 +479,7 @@ export async function exportBackup(settings: BackupSettings): Promise<BackupFile
     smsLinks: smsLinks.map(withoutDirty),
     merchantRules: merchantRules.map(withoutDirty),
     recurring: recurring.map(withoutDirty),
+    notes: notes.map(withoutDirty),
     settings: backupSettingsOf(settings),
   };
 }
@@ -496,6 +511,8 @@ export async function importBackup(data: unknown): Promise<Partial<BackupSetting
   const merchantRules = Array.isArray(b.merchantRules) ? b.merchantRules : [];
   // Before version 7 there were no recurring transactions.
   const recurring = Array.isArray(b.recurring) ? b.recurring : [];
+  // Before version 8 there were no notes.
+  const notes = Array.isArray(b.notes) ? b.notes : [];
   // Restored records are marked "upload me" by the write hooks, like any local change. Texts waiting for
   // review stay: the ones already imported are known by their transactions' fingerprints.
   await db.transaction('rw', SYNCED_TABLES.map((t) => db.table(t)), async () => {
@@ -506,6 +523,7 @@ export async function importBackup(data: unknown): Promise<Partial<BackupSetting
     await db.smsLinks.bulkAdd(smsLinks.map(withoutDirty));
     await db.merchantRules.bulkAdd(merchantRules.map(withoutDirty));
     await db.recurring.bulkAdd(recurring.map(withoutDirty));
+    await db.notes.bulkAdd(notes.map(withoutDirty));
   });
   return settings;
 }

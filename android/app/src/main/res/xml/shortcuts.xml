@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press Budgy's icon → Notes: today's note, cursor in the text (src/features/notes/NotesShortcut.tsx). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="notes"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_notes"
+        android:shortcutShortLabel="@string/shortcut_notes">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="com.budgymoney.app://notes"
+            android:targetPackage="com.budgymoney.app"
+            android:targetClass="com.budgymoney.app.MainActivity" />
+    </shortcut>
+</shortcuts>

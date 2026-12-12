@@ -2,7 +2,7 @@
 export const EXIT_WINDOW_MS = 2000;
 
 /** The bottom tabs: back on one of these asks to exit instead of stepping back through pages. */
-const TAB_PATHS = ['/accounts', '/categories', '/transactions', '/overview'];
+const TAB_PATHS = ['/accounts', '/categories', '/transactions', '/notes', '/overview'];
 
 /** Where a page opened on top of the tabs returns to when there is no history to go back through. */
 const PARENT_PATHS: Record<string, string> = { '/sms/links': '/sms' };
