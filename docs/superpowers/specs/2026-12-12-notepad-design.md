@@ -1,6 +1,6 @@
 # Notes: jot spending, then confirm it — design
 
-Date: 2026-12-12 · Status: design, approved screens; not built yet.
+Date: 2026-12-12 · Status: implemented (branch `feature/notepad`).
 
 ## Why
 
@@ -182,7 +182,7 @@ everything else.
    both their English and Arabic labels. Category and subcategory names likewise.
 9. **Free or Pro (user's decision):** the notepad is free: tab, table, confirming and the shortcut. Only sync is
    Pro, as today.
-10. **Onboarding:** a short "What's new" entry for the Notes tab; no page tour in this version.
+10. **Onboarding:** a page tour for the Notes tab and a "What's new" entry (the user's request, replacing "no page tour").
 11. **No chips on table rows.** Earlier in the conversation I said a fix made on a row would survive more typing.
     With rows fixed only through the editor (which saves), there is nothing unsaved to keep. Bank texts' tap-a-chip
     pickers could be added to rows later if opening the editor turns out slow for a one-field fix.
