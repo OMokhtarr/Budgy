@@ -1,7 +1,8 @@
 import '@/test/setup-db';
 import Dexie from 'dexie';
 import { describe, expect, it, vi } from 'vitest';
-import { alive, db, eraseAll, exportBackup, importBackup, openData, softDelete } from './db';
+import { alive, db, eraseAll, exportBackup, importBackup, noteIdOf, openData, softDelete } from './db';
+import { idFromKey } from '@/core/utils/id';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SETTINGS = { currency: 'EGP', rates: {}, balanceView: 'sum' as const, weekStart: 6, profileName: '', profileColor: '#10b981' };
@@ -98,6 +99,25 @@ describe('writes', () => {
   });
 });
 
+describe('notes', () => {
+  it('notes: one record per day, same id on every device', async () => {
+    const id = await noteIdOf('2026-12-12');
+    expect(id).toBe(await idFromKey('note|2026-12-12'));
+    await db.notes.put({ id, day: '2026-12-12', text: 'coffee 45' });
+    const note = (await db.notes.where('day').equals('2026-12-12').first())!;
+    expect(note.text).toBe('coffee 45');
+    expect(note.dirty).toBe(1);
+  });
+
+  it('transactions are found by their note day', async () => {
+    const accountId = (await db.accounts.toCollection().first())!.id!;
+    const base = { type: 'expense' as const, amount: 5, currency: 'EGP', accountId, date: '2026-12-12T09:00:00.000Z', createdAt: 'x' };
+    await db.transactions.add({ ...base, noteEntry: { day: '2026-12-12', key: 'uber#1' } });
+    await db.transactions.add(base);
+    expect(await db.transactions.where('noteEntry.day').equals('2026-12-12').count()).toBe(1);
+  });
+});
+
 describe('backups', () => {
   it('no deleted records and no upload marks; restores with the same ids', async () => {
     const backup = await exportBackup(SETTINGS);
@@ -135,7 +155,7 @@ describe('backups', () => {
     expect([tx.accountId, tx.categoryId]).toEqual([wallet.id, fun.id]);
   });
 
-  it('version 7 backs up links, rules and recurring transactions, never pending or seen texts', async () => {
+  it('backs up links, rules and recurring transactions, never pending or seen texts', async () => {
     const body = 'Your card **4821 was charged EGP 120.00 at Carrefour';
     const linkId = await db.smsLinks.add({ address: 'CIB', digits: '4821', accountId: 'acc-1' });
     const ruleId = await db.merchantRules.add({ merchant: 'carrefour', flow: 'expense', categoryId: 'cat-1' });
@@ -147,7 +167,7 @@ describe('backups', () => {
     });
 
     const backup = JSON.parse(JSON.stringify(await exportBackup(SETTINGS)));
-    expect(backup.version).toBe(7);
+    expect(backup.version).toBe(8);
     expect([backup.smsLinks.length, backup.merchantRules.length, backup.recurring.length]).toEqual([1, 1, 1]);
     const text = JSON.stringify(backup);
     expect(text).not.toMatch(/"[^"]*(pending|seen|body)[^"]*":/i);
@@ -170,6 +190,20 @@ describe('backups', () => {
     const { smsLinks: _links, merchantRules: _rules, ...v5 } = v6;
     await importBackup({ ...v5, version: 5 });
     expect([await db.smsLinks.count(), await db.merchantRules.count()]).toEqual([0, 0]);
+  });
+
+  it('backup v8 round-trips notes; v7 backups load without them', async () => {
+    const id = await noteIdOf('2026-12-11');
+    await db.notes.put({ id, day: '2026-12-11', text: 'lunch 200', notMoney: ['call mom#1'] });
+    const backup = JSON.parse(JSON.stringify(await exportBackup(SETTINGS)));
+    expect(backup.version).toBe(8);
+    expect(backup.notes.find((n: { id: string }) => n.id === id)?.text).toBe('lunch 200');
+    await db.notes.clear();
+    await importBackup(backup);
+    expect((await db.notes.get(id))?.notMoney).toEqual(['call mom#1']);
+    const { notes: _notes, ...v7 } = backup;
+    await importBackup({ ...v7, version: 7 });
+    expect(await db.notes.count()).toBe(0);
   });
 
   it('eraseAll empties the SMS tables', async () => {

@@ -98,14 +98,25 @@ describe('last edit wins', () => {
   });
 });
 
-describe('tables added later: learned SMS links, merchant rules, recurring transactions', () => {
-  it.each(['sms_links', 'merchant_rules', 'recurring'])('%s keeps rows private and the newest edit', async (t) => {
+describe('tables added later: learned SMS links, merchant rules, recurring transactions, notes', () => {
+  it.each(['sms_links', 'merchant_rules', 'recurring', 'notes'])('%s keeps rows private and the newest edit', async (t) => {
     const put = `insert into public.${t} (id, data, updated_at) values ($1, $2, $3)
       on conflict (user_id, id) do update set data = excluded.data, updated_at = excluded.updated_at`;
     await as(A, put, [R1, { accountId: 'new' }, '2026-11-07T10:00:00Z']);
     expect((await as(B, `select id from public.${t}`)).rows).toHaveLength(0);
     await as(A, put, [R1, { accountId: 'old' }, '2026-11-01T10:00:00Z']);
     expect((await as(A, `select data from public.${t} where id = $1`, [R1])).rows[0].data.accountId).toBe('new');
+  });
+});
+
+describe('notes', () => {
+  it('notes table has the same rules', async () => {
+    const put = `insert into public.notes (id, data, updated_at) values ($1, $2, $3)
+      on conflict (user_id, id) do update set data = excluded.data, updated_at = excluded.updated_at`;
+    const N = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    await as(A, put, [N, { day: '2026-12-12', text: 'coffee 45' }, '2026-12-12T10:00:00Z']);
+    expect((await as(B, `select id from public.notes`)).rows).toHaveLength(0);
+    await expect(as(null, put, [N, { text: 'x' }, '2026-12-12T11:00:00Z'])).rejects.toThrow();
   });
 });
 
@@ -116,7 +127,7 @@ describe('account deletion', () => {
       `select (select count(*) from public.accounts where user_id = $1) + (select count(*) from public.categories where user_id = $1)
         + (select count(*) from public.transactions where user_id = $1) + (select count(*) from public.settings where user_id = $1)
         + (select count(*) from public.sms_links where user_id = $1) + (select count(*) from public.merchant_rules where user_id = $1)
-        + (select count(*) from public.recurring where user_id = $1) as n`,
+        + (select count(*) from public.recurring where user_id = $1) + (select count(*) from public.notes where user_id = $1) as n`,
       [A],
     );
     expect(Number(n.rows[0].n)).toBe(0);

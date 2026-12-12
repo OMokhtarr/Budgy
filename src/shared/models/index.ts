@@ -158,6 +158,22 @@ export interface Transaction extends Synced {
    * fingerprint of the bank's text for this month's charge, once one is linked (no other text can match it then).
    */
   instalment?: { planId: string; n: number; of: number; sms?: string };
+  /** The note entry this transaction was confirmed from: it shows as done in that day's table. */
+  noteEntry?: NoteEntryRef;
+}
+
+/** An entry in a day's note: `day` is 'YYYY-MM-DD', `key` its folded words and occurrence, e.g. 'uber#1'. */
+export interface NoteEntryRef {
+  day: string;
+  key: string;
+}
+
+/** One day's note, as the user typed it. Its id comes from the day, so every phone edits the same record. Synced. */
+export interface Note extends Synced {
+  day: string;
+  text: string;
+  /** Keys of entries the user marked "Not money". */
+  notMoney?: string[];
 }
 
 export type RepeatUnit = 'day' | 'week' | 'month' | 'year';

@@ -29,6 +29,8 @@ export interface TxDraft {
   instalment?: Transaction['instalment'];
   /** Kept from the transaction being edited. */
   createdAt?: string;
+  /** The note entry this transaction is confirmed from. */
+  noteEntry?: Transaction['noteEntry'];
 }
 
 /**
@@ -57,6 +59,7 @@ export function buildTxRecord(d: TxDraft): Omit<Transaction, 'id'> {
     groupId: transfer ? undefined : d.groupId,
     recurringId: d.recurringId,
     instalment: d.type === 'expense' ? d.instalment : undefined,
+    noteEntry: d.noteEntry,
     createdAt: d.createdAt ?? now,
     // put() replaces the whole record, so set this here rather than relying on the update hook.
     updatedAt: now,
