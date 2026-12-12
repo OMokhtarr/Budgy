@@ -10,6 +10,29 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 14) — 2026-12-12
+
+**Release name:** `14 (1.0)`
+
+The Notes tab, with its home-screen shortcut (#77), and the add button kept in its corner (#76). Notes sync needs
+the `notes` table migration, deployed 2026-12-12. Build with the same `.env.local` as build 13
+(`VITE_PRO_GATE=test`), so the notes don't mention Budgy Pro.
+
+```
+<en-US>
+• New Notes tab: jot what you spend in one note a day, like "coffee 45, uber 120 visa". Budgy reads it on your phone, guesses the account and category, and you confirm each row with a tap
+• Long-press the Budgy icon and tap Notes to start writing today's note straight away
+• The add button no longer covers the amounts at the bottom of the Transactions list
+</en-US>
+<ar>
+• تبويب ملاحظات جديد: دوّن ما تصرفه في ملاحظة واحدة لكل يوم، مثل "قهوة 45، أوبر 120 فيزا". يقرأها Budgy على هاتفك ويخمّن الحساب والفئة، ثم تؤكد كل بند بضغطة
+• اضغط مطولًا على أيقونة Budgy ثم ملاحظات لتبدأ كتابة ملاحظة اليوم مباشرة
+• لم يعد زر الإضافة يغطي المبالغ في أسفل قائمة المعاملات
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 13) — 2026-12-02
 
 **Release name:** `13 (1.0)`
