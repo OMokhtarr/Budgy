@@ -1292,10 +1292,8 @@ ion-modal.b-date-modal {
   vertical-align: -1px;
 }
 
+/* IonFab places the button in the corner above the tab bar: no position of its own here */
 .b-fab {
-  position: fixed;
-  inset-inline-end: 18px;
-  bottom: calc(88px + env(safe-area-inset-bottom));
   width: 58px;
   height: 58px;
   border-radius: 20px;
@@ -1307,7 +1305,6 @@ ion-modal.b-date-modal {
   align-items: center;
   justify-content: center;
   box-shadow: 0 8px 20px rgba(16, 185, 129, 0.35);
-  z-index: 10;
 }
 
 ion-searchbar.b-search {
