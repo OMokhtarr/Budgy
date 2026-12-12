@@ -38,10 +38,10 @@ The bundle is written to `android/app/build/outputs/bundle/release/app-release.a
 
 | Field (limit) | English | Arabic |
 |---|---|---|
-| App name (30) | Budgy: Budget & Spending | Budgy: الميزانية والمصروفات |
+| App name (30) | Budgy | Budgy |
 | Short description (80) | Track spending, income and budgets. Works offline, with optional cloud backup. | تتبّع مصروفاتك ودخلك وميزانياتك. يعمل دون إنترنت مع نسخة احتياطية اختيارية. |
 
-Character counts on 2026-11-07: name 24 / 27, short description 78 / 75. Recount after any edit.
+Character counts: name 5 / 5 (2026-12-12), short description 78 / 75 (2026-11-07). Recount after any edit.
 
 ### Full description (English, 4,000 max)
 
