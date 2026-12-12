@@ -694,6 +694,28 @@
           "title": "Handle texts in bulk",
           "body": "Long-press to select several. File them in one category, combine them, or take money off a purchase."
         }
+      },
+      "notes": {
+        "day": {
+          "title": "One note a day",
+          "body": "Go back to another day to jot what you spent then."
+        },
+        "write": {
+          "title": "Write it your way",
+          "body": "coffee 45, uber 120 visa. Commas or new lines, English or Arabic."
+        },
+        "switch": {
+          "title": "See it as a table",
+          "body": "Budgy reads your note and guesses the account and category."
+        },
+        "row": {
+          "title": "Confirm or skip",
+          "body": "Tap ✓ to save. Swipe if it isn't money. Tap to change anything."
+        },
+        "confirm": {
+          "title": "Save them all",
+          "body": "Confirm every row that's ready in one tap."
+        }
       }
     },
     "controls": {
@@ -716,6 +738,12 @@
       "replay": "Replay page tips",
       "replayToast": "Tips will show again as you visit each page.",
       "whatsNew": "What's new"
+    },
+    "releases": {
+      "notes": {
+        "title": "Notes",
+        "body": "Jot spending while you're out, then confirm it in a tap."
+      }
     }
   },
   "reminder": {

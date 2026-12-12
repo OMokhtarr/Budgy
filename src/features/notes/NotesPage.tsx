@@ -9,6 +9,8 @@ import { dayKey } from '@/core/utils/period';
 import AppHeader from '@/shared/components/AppHeader';
 import { nextIcon } from '@/shared/icons';
 import { useRevealWhen } from '@/shared/splash';
+import { tourAttr } from '@/features/onboarding/tourCatalog';
+import { usePageTour } from '@/features/onboarding/usePageTour';
 import DayBar from './DayBar';
 import NoteTable from './NoteTable';
 import WaitingDaysSheet from './WaitingDaysSheet';
@@ -34,6 +36,7 @@ export default function NotesPage() {
   const [focusKey, setFocusKey] = useState<string | undefined>(location.state?.focus ? location.key : undefined);
   const { t } = useTranslation();
   const days = useNoteDays();
+  usePageTour(['notes'], { ready: !!days });
   const waitingByDay = useWaitingByDay();
   const [daysOpen, setDaysOpen] = useState(false);
   const otherDays = [...(waitingByDay ?? [])].filter(([d]) => d !== day);
@@ -134,7 +137,7 @@ function NoteDay({ day, focus, onFocused, waitingLine }: NoteDayProps) {
     <>
       <div className="b-notes__bar">
         {waitingLine}
-        <div className="b-pills b-notes__switch" role="tablist">
+        <div className="b-pills b-notes__switch" role="tablist" {...tourAttr('notes.switch')}>
           <button role="tab" aria-selected={view === 'note'} className={view === 'note' ? 'is-active' : ''} onClick={() => setView('note')}>
             {t('notes.note')}
           </button>
@@ -182,6 +185,7 @@ function NoteText({ text, onType, focus, onFocused, placeholder }: NoteTextProps
     <textarea
       ref={ref}
       className="b-card b-notes__paper"
+      {...tourAttr('notes.write')}
       dir="auto"
       value={text}
       placeholder={placeholder}

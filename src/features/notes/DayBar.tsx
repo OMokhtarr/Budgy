@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/core/contexts/SettingsContext';
 import { addDays, dayKey, parseDayKey } from '@/core/utils/period';
 import { chevronDownIcon, nextIcon, previousIcon } from '@/shared/icons';
+import { tourAttr } from '@/features/onboarding/tourCatalog';
 import { nextDay, prevDay } from './days';
 
 /** "Today · Sat 12 Dec", "Yesterday · Fri 11 Dec", or "Sat 5 Dec". */
@@ -33,7 +34,7 @@ export default function DayBar({ day, today, days, onChange }: { day: string; to
       <button className="b-period__nav" onClick={() => prev && onChange(prev)} disabled={!prev} aria-label={t('period.previous')}>
         <IonIcon icon={previousIcon} className="b-flip" />
       </button>
-      <button className="b-period__label" onClick={() => setPicking(true)} aria-label={`${t('period.selectDay')}: ${label}`}>
+      <button className="b-period__label" onClick={() => setPicking(true)} aria-label={`${t('period.selectDay')}: ${label}`} {...tourAttr('notes.day')}>
         <span className="b-period__days">{parseDayKey(day).getDate()}</span>
         {label}
         <IonIcon icon={chevronDownIcon} />

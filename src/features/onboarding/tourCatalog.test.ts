@@ -59,6 +59,13 @@ describe('tour copy', () => {
   });
 });
 
+describe('notes', () => {
+  it('has a tour and is announced in What\'s new', () => {
+    expect(TOURS.notes.map((s) => s.key)).toEqual(['day', 'write', 'switch', 'row', 'confirm']);
+    expect(ALL_RELEASES.flatMap((r) => r.features).map((f) => f.key)).toContain('notes');
+  });
+});
+
 describe('releases', () => {
   it('release features have unique keys, a known tour and copy', () => {
     expect(releaseProblems(ALL_RELEASES)).toEqual([]);

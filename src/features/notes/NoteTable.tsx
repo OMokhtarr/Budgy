@@ -8,6 +8,7 @@ import { subcategoryName } from '@/core/utils/subcategories';
 import Avatar from '@/shared/components/Avatar';
 import MoneyText from '@/shared/components/MoneyText';
 import { doneIcon, iconFor } from '@/shared/icons';
+import { tourAttr } from '@/features/onboarding/tourCatalog';
 import type { Account, Transaction } from '@/shared/models';
 import { draftOf, txDateFor, type Row } from './rows';
 import { confirmDraft, findNoteDuplicate, linkEntry, setNotMoney, updateAmount } from './store';
@@ -120,13 +121,13 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
     <>
       {main.length > 0 && (
         <div className="b-card b-notes__rows">
-          {main.map((row) => (
-            <TableRow key={row.entry.key} row={row} lookups={lookups} onEdit={edit} onConfirm={confirm} onUpdate={update} onSwipe={() => void setNotMoney(day, row.entry.key, true)} />
+          {main.map((row, i) => (
+            <TableRow key={row.entry.key} row={row} first={i === 0} lookups={lookups} onEdit={edit} onConfirm={confirm} onUpdate={update} onSwipe={() => void setNotMoney(day, row.entry.key, true)} />
           ))}
         </div>
       )}
       {ready.length > 0 && (
-        <button className="b-btn b-btn--primary b-notes__confirm" onClick={() => void confirmAll()} disabled={busy}>
+        <button className="b-btn b-btn--primary b-notes__confirm" {...tourAttr('notes.confirm')} onClick={() => void confirmAll()} disabled={busy}>
           {t('notes.confirmN', { count: ready.length })}
         </button>
       )}
@@ -153,6 +154,8 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
 
 interface TableRowProps {
   row: Row;
+  /** The first row: the tour points at it. */
+  first?: boolean;
   lookups: ReturnType<typeof useLookups>;
   onEdit: (row: Row) => void;
   onConfirm?: (row: Row) => void;
@@ -161,7 +164,7 @@ interface TableRowProps {
   onSwipe?: () => void;
 }
 
-function TableRow({ row, lookups, onEdit, onConfirm, onUpdate, onSwipe }: TableRowProps) {
+function TableRow({ row, first, lookups, onEdit, onConfirm, onUpdate, onSwipe }: TableRowProps) {
   const { t } = useTranslation();
   const money = useMoney();
   const { accountName, categoryName } = useNames();
@@ -204,7 +207,7 @@ function TableRow({ row, lookups, onEdit, onConfirm, onUpdate, onSwipe }: TableR
   );
 
   const content = (
-    <div className={`b-row b-row--split b-notes__row is-${state}`}>
+    <div className={`b-row b-row--split b-notes__row is-${state}`} {...(first ? tourAttr('notes.row') : {})}>
       <button className="b-row__tap" onClick={() => onEdit(row)}>
         {avatar}
         <div className="b-row__main">
