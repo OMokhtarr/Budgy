@@ -28,6 +28,7 @@ import type { OnboardingState } from '@/features/onboarding/onboardingStore';
 import BackupReminder from '@/features/data/BackupReminder';
 import AutoScan from '@/features/sms/AutoScan';
 import BackToExit from '@/features/navigation/BackToExit';
+import NotesShortcut from '@/features/notes/NotesShortcut';
 
 // No edge-swipe back between pages: back leaves a page on top of the tabs, or the app from a tab (BackToExit).
 setupIonicReact({ mode: 'ios', swipeBackEnabled: false });
@@ -95,6 +96,7 @@ export default function App({ onboarding }: { onboarding: OnboardingState | null
         <AutoRecurring />
         <PhoneReminders />
         <BackToExit />
+        <NotesShortcut />
       </TxEditorProvider>
       </TourProvider>
       </IonReactRouter>

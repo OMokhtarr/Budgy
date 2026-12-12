@@ -3,6 +3,8 @@ import { IonContent, IonHeader, IonIcon, IonPage, IonToolbar, useIonViewWillEnte
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { Keyboard } from '@capacitor/keyboard';
 import { dayKey } from '@/core/utils/period';
 import AppHeader from '@/shared/components/AppHeader';
 import { nextIcon } from '@/shared/icons';
@@ -172,6 +174,8 @@ function NoteText({ text, onType, focus, onFocused, placeholder }: NoteTextProps
   useEffect(() => {
     if (!focus) return;
     ref.current?.focus();
+    // Android doesn't raise the keyboard for a focus the user didn't tap for.
+    if (Capacitor.getPlatform() === 'android') void Keyboard.show().catch(() => {});
     onFocused();
   }, [focus, onFocused]);
   return (
