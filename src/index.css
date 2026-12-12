@@ -1997,6 +1997,67 @@ ion-fab-button.b-fab {
   unicode-bidi: plaintext;
 }
 .b-notes__paper::placeholder { color: var(--b-faint); }
+/* "4 waiting on 2 other days ›": a thin line of its own above the switch */
+.b-notes__waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--ion-color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+.b-notes__waiting ion-icon { font-size: 15px; }
+
+/* Table rows: the Transactions list's rows, with ✓ / Update at the end and a swipe for "Not money" */
+.b-notes__rows { overflow: hidden; }
+.b-notes__rows > * + * { border-top: 1px solid var(--b-border); }
+.b-notes__rows .b-row + .b-row { border-top: none; }
+.b-notes__rows.is-faded { opacity: 0.55; }
+.b-notes__item {
+  --background: transparent;
+  --padding-start: 0;
+  --inner-padding-end: 0;
+  --min-height: 0;
+}
+.b-notes__item .b-notes__row { width: 100%; }
+.b-notes__slide ion-item-option { font-weight: 600; }
+.b-notes__row.is-done { opacity: 0.45; }
+.b-notes__row.is-done .b-row__title,
+.b-notes__row.is-done .b-row__note,
+.b-notes__row.is-done .b-row__amount { text-decoration: line-through; }
+.b-notes__ok {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.75px solid var(--ion-color-primary);
+  background: transparent;
+  color: var(--ion-color-primary);
+  font-size: 17px;
+}
+.b-notes__ok.is-missing { opacity: 0.4; }
+.b-notes__ok.is-done { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); }
+.b-notes__update { flex-shrink: 0; padding: 6px 12px; font-size: 13px; }
+/* "Pick category": the row waits for a choice */
+.b-notes__pick {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ion-palette-dark .b-notes__pick { color: #fbbf24; }
+.b-notes__confirm { display: block; width: 100%; margin: 12px 0 4px; }
+.b-notes__days { overflow: hidden; margin: 0 16px 16px; }
+.b-notes__days .b-row { gap: 8px; }
 
 ion-popover.b-popmenu { --width: 230px; }
 

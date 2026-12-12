@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { IonContent, IonHeader, IonPage, IonToolbar, useIonViewWillEnter, useIonViewWillLeave } from '@ionic/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { IonContent, IonHeader, IonIcon, IonPage, IonToolbar, useIonViewWillEnter, useIonViewWillLeave } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
 import { dayKey } from '@/core/utils/period';
 import AppHeader from '@/shared/components/AppHeader';
+import { nextIcon } from '@/shared/icons';
 import { useRevealWhen } from '@/shared/splash';
 import DayBar from './DayBar';
-import { useGuessContext, useNote, useNoteDays, useNoteTxs } from './hooks';
+import NoteTable from './NoteTable';
+import WaitingDaysSheet from './WaitingDaysSheet';
+import { useGuessContext, useNote, useNoteDays, useNoteTxs, useWaitingByDay } from './hooks';
 import { rowsOf, waitingCount } from './rows';
 import { saveNoteText } from './store';
 
@@ -27,7 +30,19 @@ export default function NotesPage() {
   const location = useLocation<NotesLocationState | undefined>();
   const [day, setDay] = useState(location.state?.day ?? today);
   const [focusKey, setFocusKey] = useState<string | undefined>(location.state?.focus ? location.key : undefined);
+  const { t } = useTranslation();
   const days = useNoteDays();
+  const waitingByDay = useWaitingByDay();
+  const [daysOpen, setDaysOpen] = useState(false);
+  const otherDays = [...(waitingByDay ?? [])].filter(([d]) => d !== day);
+  const otherCount = otherDays.reduce((n, [, c]) => n + c, 0);
+  // Its own line, above the switch: entries waiting on other days. Tapping it lists those days.
+  const waitingLine = otherDays.length > 0 && (
+    <button className="b-notes__waiting" onClick={() => setDaysOpen(true)}>
+      {t('notes.waitingOther', { count: otherCount, days: t('notes.otherDays', { count: otherDays.length }) })}
+      <IonIcon icon={nextIcon} className="b-flip" />
+    </button>
+  );
 
   // The screen always opens on today, unless it was sent to a day.
   const arrival = useRef(location);
@@ -53,15 +68,23 @@ export default function NotesPage() {
       <IonContent>
         <div className="b-page b-notes">
           {/* One per day: switching days saves the last one and starts fresh. */}
-          <NoteDay key={day} day={day} focus={!!focusKey} onFocused={() => setFocusKey(undefined)} />
+          <NoteDay key={day} day={day} focus={!!focusKey} onFocused={() => setFocusKey(undefined)} waitingLine={waitingLine} />
         </div>
+        <WaitingDaysSheet isOpen={daysOpen} days={otherDays} onPick={setDay} onClose={() => setDaysOpen(false)} />
       </IonContent>
     </IonPage>
   );
 }
 
 /** One day's note: the Note | Table switch and the view picked. */
-function NoteDay({ day, focus, onFocused }: { day: string; focus: boolean; onFocused: () => void }) {
+interface NoteDayProps {
+  day: string;
+  focus: boolean;
+  onFocused: () => void;
+  waitingLine: ReactNode;
+}
+
+function NoteDay({ day, focus, onFocused, waitingLine }: NoteDayProps) {
   const { t } = useTranslation();
   const note = useNote(day);
   const txs = useNoteTxs(day);
@@ -108,6 +131,7 @@ function NoteDay({ day, focus, onFocused }: { day: string; focus: boolean; onFoc
   return (
     <>
       <div className="b-notes__bar">
+        {waitingLine}
         <div className="b-pills b-notes__switch" role="tablist">
           <button role="tab" aria-selected={view === 'note'} className={view === 'note' ? 'is-active' : ''} onClick={() => setView('note')}>
             {t('notes.note')}
@@ -122,6 +146,7 @@ function NoteDay({ day, focus, onFocused }: { day: string; focus: boolean; onFoc
       {view === 'note' && draft !== undefined && (
         <NoteText text={draft} onType={onType} focus={focus} onFocused={onFocused} placeholder={t('notes.placeholder')} />
       )}
+      {view === 'table' && rows && ctx && <NoteTable day={day} rows={rows} accounts={ctx.accounts} />}
     </>
   );
 }

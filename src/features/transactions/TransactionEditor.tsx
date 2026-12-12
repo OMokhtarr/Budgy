@@ -395,6 +395,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
         groupId: tx?.groupId,
         recurringId: tx?.recurringId,
         instalment: tx?.instalment,
+        noteEntry: tx?.noteEntry,
         createdAt: tx?.createdAt,
       });
       if (ruleMode) {
