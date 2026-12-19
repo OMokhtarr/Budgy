@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { alive, db, noteIdOf } from '@/core/db/db';
 import { lastAccount } from '@/features/transactions/TransactionEditor';
 import type { Account, Category, Note, Transaction } from '@/shared/models';
-import { buildIndex, type GuessContext, type Named } from './guess';
+import { buildIndex, CASH_WORDS, type GuessContext, type Named } from './guess';
 import { waitingCounter } from './rows';
 
 /** The day's note: null when there is none yet, undefined while loading. */
@@ -32,13 +32,17 @@ export function useNoteTxs(day: string): Transaction[] | undefined {
 }
 
 /**
- * Names to match in both languages: the stored name, or for built-ins their English and Arabic labels.
- * Subcategories are listed as `${categoryId}/${subcategoryId}`.
+ * Names to match in both languages: the stored name, or for built-ins their English and Arabic labels; the built-in
+ * cash accounts also match the words for cash. Subcategories are listed as `${categoryId}/${subcategoryId}`.
  */
 export function namesOf(accounts: Account[], categories: Category[], labelsOf: (key: string) => string[]): Pick<GuessContext, 'accountNames' | 'categoryNames'> {
   const accountNames: Named[] = accounts.map((a) => ({
     id: a.id!,
-    names: a.name ? [a.name] : labelsOf(a.key ? `accounts.starter.${a.key}` : `accountType.${a.type}`),
+    names: [
+      ...(a.name ? [a.name] : labelsOf(a.key ? `accounts.starter.${a.key}` : `accountType.${a.type}`)),
+      // The built-in cash accounts, renamed or not.
+      ...(a.key === 'cashIn' || a.key === 'cashOut' ? CASH_WORDS : []),
+    ],
   }));
   const categoryNames: Named[] = categories.flatMap((c) => [
     { id: c.id!, names: c.name ? [c.name] : c.key ? labelsOf(`cat.${c.key}`) : [] },

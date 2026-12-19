@@ -3,6 +3,7 @@ import { IonIcon, IonItem, IonItemOption, IonItemOptions, IonItemSliding, useIon
 import { useTranslation } from 'react-i18next';
 import { useConverter, useMoney } from '@/core/contexts/SettingsContext';
 import { useTxEditor, type EditorInit } from '@/core/contexts/TxEditorContext';
+import { db } from '@/core/db/db';
 import { useLookups, useNames } from '@/core/db/hooks';
 import { subcategoryName } from '@/core/utils/subcategories';
 import Avatar from '@/shared/components/Avatar';
@@ -38,6 +39,7 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
     if (row.tx) return openEditor({ tx: row.tx });
     const { entry, guess } = row;
     const account = accounts.find((a) => a.id === guess.accountId);
+    let asked: string | undefined;
     const init: EditorInit = {
       type: guess.type,
       amount: entry.amount,
@@ -47,12 +49,13 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       note: guess.note,
       date: txDateFor(day, new Date()),
       onSaved: (tx) => void linkEntry(tx.id!, ref(row), note.keys),
-      // Already in Budgy? Asked as ✓ asks; "Link" puts the entry on what it matched.
+      // Already in Budgy? Asked as ✓ asks; "Link" puts the entry on what it matched, on the account picked here.
       checkDuplicate: async (q) => {
-        const { choice, match } = await askDuplicate(q, note);
+        asked = q.accountId;
+        const { choice, match } = await askDuplicate({ ...q, note: guess.note }, note);
         return { choice, match: match && { kind: 'manual', tx: match } };
       },
-      onSkipped: (m) => void (m && linkEntry(m.tx.id!, ref(row), note.keys)),
+      onSkipped: (m) => void (m && linkEntry(m.tx.id!, ref(row), note.keys, db, asked)),
     };
     if (guess.personId) {
       init.accountId = guess.lentOut ? guess.accountId : guess.personId;
@@ -78,7 +81,7 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       if (!d) return edit(row);
       const { choice, match } = await askDuplicate(d, note);
       if (choice === 'keep') await confirmDraft(d);
-      else if (choice === 'skip' && match) await linkEntry(match.id!, ref(row), note.keys);
+      else if (choice === 'skip' && match) await linkEntry(match.id!, ref(row), note.keys, db, d.accountId);
     });
 
   /** "Update": the saved transaction takes the note's amount; a different currency goes through the editor. */
@@ -106,13 +109,14 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
           matches.set(row, m);
         }
       }
-      const choice = matches.size ? await askBatch(matches.size) : 'keep';
+      const moved = drafts.some(({ row, d }) => matches.has(row) && matches.get(row)!.accountId !== d.accountId);
+      const choice = matches.size ? await askBatch(matches.size, moved) : 'keep';
       if (choice === 'cancel') return;
       let saved = 0;
       for (const { row, d } of drafts) {
         try {
           const m = matches.get(row);
-          if (choice === 'skip' && m) await linkEntry(m.id!, ref(row), note.keys);
+          if (choice === 'skip' && m) await linkEntry(m.id!, ref(row), note.keys, db, d.accountId);
           else await confirmDraft(d);
           saved++;
         } catch (err) {

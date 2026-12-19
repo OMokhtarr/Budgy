@@ -48,6 +48,8 @@ const folded = (list: string[]) => list.map(fold);
 export const LEND_OUT: string[] = folded(['lent', 'lend', 'سلفت', 'سلف']);
 export const LEND_IN: string[] = folded(['borrowed', 'paid back', 'returned', 'استلفت', 'رجع', 'رجعلي']);
 export const INCOME_WORDS: string[] = folded(['salary', 'received', 'got', 'راتب', 'مرتب', 'قبضت', 'استلمت']);
+/** Words for cash, matched as names of the built-in cash accounts (their labels are "Cash In", "النقد الوارد"…). */
+export const CASH_WORDS: string[] = ['cash', 'كاش', 'نقدي', 'نقدا', 'نقد'];
 const STOP_WORDS = new Set(folded(['with', 'to', 'for', 'from', 'the', 'a', 'at', 'on', 'في', 'من', 'الى', 'على', 'مع']));
 
 /** A name word matching an entry word adds this much to its category. */
@@ -98,27 +100,80 @@ function clearWinner(scores: Map<string, number>): string | undefined {
   return top && top[1] >= MIN_SCORE && top[1] >= 2 * second ? top[0] : undefined;
 }
 
-/** Each name's words of 3+ letters, folded once per name (names are read for every entry of every note). */
-const nameWordsCache = new WeakMap<Named, Set<string>>();
-function nameWordsOf(n: Named): Set<string> {
-  let words = nameWordsCache.get(n);
-  if (!words) nameWordsCache.set(n, (words = new Set(n.names.flatMap(wordsOf).filter((w) => w.length >= 3))));
-  return words;
+/** Arabic letters written onto the front of a word ("بالفيزا", "للبنك", "وكاش"), longest first; folded. */
+const PREFIXES = folded(['وبال', 'وال', 'بال', 'فال', 'كال', 'لل', 'ال', 'و', 'ب', 'ف', 'ل', 'ك']);
+
+/** The word without a leading "ال" ("النقد" → "نقد"), so names match with or without it. */
+const bare = (w: string) => (w.startsWith('ال') && w.length >= 4 ? w.slice(2) : w);
+
+/**
+ * What a word typed in an entry can be: itself, and itself without the letters Arabic writes onto its front. One letter
+ * comes off only when 4 are left, so a name is not read inside another ("كريم" is not "ريم").
+ */
+function formsOf(w: string): string[] {
+  const forms = [bare(w)];
+  for (const p of PREFIXES) if (w.startsWith(p) && w.length - p.length >= (p.length === 1 ? 4 : 3)) forms.push(bare(w.slice(p.length)));
+  return forms;
 }
 
-/** Ids whose names hold one of `words` (name words of 3+ letters), with the words that matched. */
-function nameMatches(words: string[], list: Named[], allowed: (id: string) => boolean): Map<string, Set<string>> {
-  const found = new Map<string, Set<string>>();
+/**
+ * Each of a name's spellings as its words: of 3+ letters, or of 2 when that word is the whole name ("BM"; the "in" of
+ * "Cash In" is not one). Folded once per name: names are read for every entry of every note.
+ */
+const nameWordsCache = new WeakMap<Named, Set<string>[]>();
+function nameWordsOf(n: Named): Set<string>[] {
+  let names = nameWordsCache.get(n);
+  if (!names) {
+    names = n.names.map((name) => {
+      const words = wordsOf(name).map(bare);
+      return new Set(words.length === 1 ? words.filter((w) => w.length >= 2) : words.filter((w) => w.length >= 3));
+    });
+    nameWordsCache.set(n, (names = names.filter((ws) => ws.size)));
+  }
+  return names;
+}
+
+/** A name found in an entry: the entry words that matched it, and how much of its best spelling was written. */
+interface NameHit {
+  words: Set<string>;
+  /** Name words written, of its best spelling. */
+  count: number;
+  /** Every word of that spelling was written ("cib visa" for "CIB Visa"; "cib" alone is not). */
+  whole: boolean;
+}
+
+/** Ids whose names hold one of `words`, with what matched. */
+function nameMatches(words: string[], list: Named[], allowed: (id: string) => boolean): Map<string, NameHit> {
+  const typed = words.map((w) => ({ w, forms: formsOf(w) }));
+  const found = new Map<string, NameHit>();
   for (const n of list) {
     if (!allowed(n.id)) continue;
-    const nameWords = nameWordsOf(n);
-    for (const w of words) {
-      if (!nameWords.has(w)) continue;
-      if (!found.has(n.id)) found.set(n.id, new Set());
-      found.get(n.id)!.add(w);
+    let hit: NameHit | undefined;
+    for (const nameWords of nameWordsOf(n)) {
+      const matched = new Set<string>();
+      const used = new Set<string>();
+      for (const { w, forms } of typed) {
+        const nw = forms.find((f) => nameWords.has(f));
+        if (nw === undefined) continue;
+        matched.add(w);
+        used.add(nw);
+      }
+      if (!used.size) continue;
+      const whole = used.size === nameWords.size;
+      if (!hit) hit = { words: new Set(), count: 0, whole: false };
+      matched.forEach((w) => hit!.words.add(w));
+      if ((whole && !hit.whole) || (whole === hit.whole && used.size > hit.count)) Object.assign(hit, { count: used.size, whole });
     }
+    if (hit) found.set(n.id, hit);
   }
   return found;
+}
+
+/** Of the accounts named, the ones written most fully: a whole name first, then the most of a name's words. */
+function bestNamed(ids: string[], hits: Map<string, NameHit>): string[] {
+  const rank = (id: string) => (hits.get(id)!.whole ? 1000 : 0) + hits.get(id)!.count;
+  const top = Math.max(...ids.map(rank));
+  return ids.filter((id) => rank(id) === top);
 }
 
 /** Whether `words` hold one of the phrases (one or more words each). */
@@ -153,7 +208,7 @@ export function guessEntry(e: Entry, ctx: GuessContext): Guess {
 
   // Account word ("visa", "cash"): taken out of the note.
   const accountHits = nameMatches(words, ctx.accountNames, isEveryday);
-  const dropWords = new Set([...accountHits.values()].flatMap((s) => [...s]));
+  const dropWords = new Set([...accountHits.values()].flatMap((h) => [...h.words]));
 
   // A person is a loan only with a lending word.
   const lentOut = hasPhrase(words, LEND_OUT);
@@ -187,8 +242,8 @@ export function guessEntry(e: Entry, ctx: GuessContext): Guess {
       for (const [key, weight] of ctx.index.category.get(w) ?? []) if (openSub(key)) bump(key, weight);
     }
     for (const [key, hit] of nameMatches(words.filter((w) => !dropWords.has(w)), ctx.categoryNames, openSub)) {
-      bump(key, NAME_WEIGHT * hit.size);
-      if (key.includes('/')) bump(key.split('/')[0], NAME_WEIGHT * hit.size);
+      bump(key, NAME_WEIGHT * hit.words.size);
+      if (key.includes('/')) bump(key.split('/')[0], NAME_WEIGHT * hit.words.size);
     }
     categoryId = clearWinner(new Map([...scores].filter(([k]) => !k.includes('/'))));
     if (categoryId) {
@@ -206,6 +261,7 @@ export function guessEntry(e: Entry, ctx: GuessContext): Guess {
     const fit = hits.filter((id) => !accountById.get(id)!.defaultFor || accountById.get(id)!.defaultFor === type);
     if (fit.length) hits = fit;
   }
+  if (hits.length > 1) hits = bestNamed(hits, accountHits);
   let accountId: string | undefined;
   let accountChoices: string[] | undefined;
   if (hits.length === 1) accountId = hits[0];

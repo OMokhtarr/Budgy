@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Category, Transaction } from '@/shared/models';
-import { buildIndex, guessEntry, type GuessContext, type Named } from './guess';
+import { buildIndex, CASH_WORDS, guessEntry, type GuessContext, type Named } from './guess';
 import { readNote } from './read';
 
 const NOW = new Date(2026, 11, 12, 18, 0);
@@ -35,7 +35,7 @@ function ctx(over: Partial<GuessContext> & { history?: Transaction[] } = {}): Gu
     categories,
     accounts,
     categoryNames: over.categoryNames ?? named(categories, { salary: ['Salary', 'راتب'] }),
-    accountNames: over.accountNames ?? named(accounts, { 'cash-in': ['Cash In', 'النقد الوارد'], 'cash-out': ['Cash Out', 'النقد الصادر'] }),
+    accountNames: over.accountNames ?? named(accounts, { 'cash-in': ['Cash In', 'النقد الوارد', ...CASH_WORDS], 'cash-out': ['Cash Out', 'النقد الصادر', ...CASH_WORDS] }),
     index: buildIndex(over.history ?? [], NOW),
     lastAccountId: over.lastAccountId,
   };
@@ -109,5 +109,61 @@ describe('guessEntry', () => {
     expect(g.categoryId).toBeUndefined();
     expect(g.accountId).toBe('cash-out');
     expect(guess('uber 120 visa', c).accountId).toBe('cash-out');
+  });
+});
+
+describe('the account written on each line', () => {
+  const CIB_DEBIT = acc('cib-debit', 'CIB Debit');
+  const VODAFONE = acc('vf', 'Vodafone Cash');
+
+  it('every line keeps its own account', () => {
+    const c = ctx({ accounts: [CASH_IN, CASH_OUT, VISA, VODAFONE] });
+    const lines = readNote('coffee 45 visa\nuber 120 cash\ntop up 100 vodafone cash\nlunch 200');
+    expect(lines.map((e) => guessEntry(e, c).accountId)).toEqual(['visa', 'cash-out', 'vf', 'cash-out']);
+  });
+
+  it('the whole name written beats a part of another', () => {
+    const c = ctx({ accounts: [CASH_OUT, VISA, CIB_DEBIT] });
+    expect(guess('coffee 45 cib visa', c)).toMatchObject({ accountId: 'visa', note: 'coffee' });
+    expect(guess('coffee 45 cib debit', c)).toMatchObject({ accountId: 'cib-debit', note: 'coffee' });
+  });
+
+  it('a word two accounts share still asks', () => {
+    const g = guess('uber 120 cib', ctx({ accounts: [CASH_OUT, VISA, CIB_DEBIT] }));
+    expect(g.accountId).toBeUndefined();
+    expect(g.accountChoices?.sort()).toEqual(['cib-debit', 'visa']);
+  });
+
+  it('cash alone is the cash account, not one with cash in its name', () => {
+    const c = ctx({ accounts: [CASH_IN, CASH_OUT, VODAFONE] });
+    expect(guess('lunch 200 cash', c).accountId).toBe('cash-out');
+    expect(guess('vodafone cash 100 top up', c)).toMatchObject({ accountId: 'vf', note: 'top up' });
+  });
+
+  it('Arabic words for cash', () => {
+    const c = ctx();
+    for (const word of ['كاش', 'نقدي', 'نقدا', 'نقد', 'النقد']) {
+      expect(guess(`قهوة 45 ${word}`, c)).toMatchObject({ accountId: 'cash-out', note: 'قهوة' });
+    }
+  });
+
+  it('ال, بال, بـ and و in front of an account name still count', () => {
+    const misr = acc('misr', 'فيزا مصر');
+    const c = ctx({ accounts: [CASH_OUT, misr] });
+    for (const word of ['فيزا', 'الفيزا', 'بالفيزا', 'بفيزا', 'وبالفيزا', 'للفيزا']) {
+      expect(guess(`قهوة 45 ${word}`, c)).toMatchObject({ accountId: 'misr', note: 'قهوة' });
+    }
+  });
+
+  it('a name is not read inside another word', () => {
+    const c = ctx({ accounts: [CASH_OUT, acc('reem', 'ريم', { group: 'debt' })] });
+    expect(guess('سلفت كريم 500', c).personId).toBeUndefined();
+  });
+
+  it('a 2-letter name counts when it is the whole name', () => {
+    const c = ctx({ accounts: [CASH_IN, CASH_OUT, acc('bm', 'BM')] });
+    expect(guess('groceries 300 bm', c)).toMatchObject({ accountId: 'bm', note: 'groceries' });
+    // "in" of "Cash In" is not a name word.
+    expect(guess('check in 100', c).accountId).toBe('cash-out');
   });
 });

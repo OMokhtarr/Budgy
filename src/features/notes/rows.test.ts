@@ -72,6 +72,16 @@ describe('draftOf', () => {
     });
   });
 
+  it("each line is saved on the account written on it", () => {
+    const rows = rowsOf(note('uber 120 visa\ncoffee 45 cash\nuber 80 cib visa\ncoffee 30'), [], ctx);
+    expect(rows.map((r) => draftOf(r, DAY, conv, ACCOUNTS, NOW)).map((d) => [d?.accountId, d?.currency, d?.note])).toEqual([
+      ['visa', 'USD', 'uber'],
+      ['cash-out', 'EGP', 'coffee'],
+      ['visa', 'USD', 'uber'],
+      ['cash-out', 'EGP', 'coffee'],
+    ]);
+  });
+
   it('a loan goes from the account to the person, or back', () => {
     const [out, back] = rowsOf(note('lent ahmed 500\nahmed paid back 200'), [], ctx);
     expect(draftOf(out, DAY, conv, ACCOUNTS, NOW)).toMatchObject({ type: 'transfer', accountId: 'cash-out', toAccountId: 'ahmed', amount: 500 });

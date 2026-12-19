@@ -85,4 +85,56 @@ describe('notes store', () => {
     expect(b.id).toBe(a.id);
     expect(await database.transactions.count()).toBe(1);
   });
+
+  describe('a saved line given another account', () => {
+    // "coffee 45" saved on cash, then the line is edited to "coffee 45 visa": a new entry, on another account.
+    const query = { type: 'expense' as const, amount: 45, currency: 'EGP', accountId: 'visa', date: draft.date, note: 'coffee' };
+    const edited = { day: DAY, keys: new Set(['coffee visa#1']) };
+
+    it('is found, so it is asked about before a second one is saved', async () => {
+      const saved = await confirmDraft(draft, database);
+      expect((await findNoteDuplicate(query, edited, database))?.id).toBe(saved.id);
+      // Still in the note: the line kept its words, so it isn't this one.
+      expect(await findNoteDuplicate(query, { day: DAY, keys: new Set(['coffee#1', 'coffee visa#1']) }, database)).toBeUndefined();
+    });
+
+    it('another line with the same amount is not it', async () => {
+      // "coffee 45" saved on cash, then taken out of the note; "juice 45 visa" written.
+      await confirmDraft(draft, database);
+      expect(await findNoteDuplicate({ ...query, note: 'juice' }, { day: DAY, keys: new Set(['juice visa#1']) }, database)).toBeUndefined();
+      // Reworded a little is still the line.
+      expect(await findNoteDuplicate({ ...query, note: 'coffee to work' }, edited, database)).toBeDefined();
+      // Without the line's words, only the same account is asked about.
+      expect(await findNoteDuplicate({ ...query, note: undefined }, edited, database)).toBeUndefined();
+    });
+
+    it('a hand-entered one on another account is not the same money', async () => {
+      await plain();
+      expect(await findNoteDuplicate(query, edited, database)).toBeUndefined();
+    });
+
+    it('one on the same account comes first', async () => {
+      await confirmDraft(draft, database);
+      const same = await plain({ accountId: 'visa' });
+      expect((await findNoteDuplicate(query, edited, database))?.id).toBe(same);
+    });
+
+    it('a loan is only found on its own accounts', async () => {
+      await confirmDraft({ ...draft, type: 'transfer', categoryId: undefined, toAccountId: 'ahmed' }, database);
+      expect(await findNoteDuplicate({ ...query, type: 'transfer' }, edited, database)).toBeUndefined();
+    });
+
+    it('linking moves it to the account on the line', async () => {
+      const saved = await confirmDraft(draft, database);
+      const to = { day: DAY, key: 'coffee visa#1' };
+      expect(await linkEntry(saved.id!, to, edited.keys, database, 'visa')).toBe(true);
+      expect(await database.transactions.get(saved.id!)).toMatchObject({ accountId: 'visa', noteEntry: to, amount: 45, categoryId: 'coffee' });
+    });
+
+    it('linking never moves a loan', async () => {
+      const saved = await confirmDraft({ ...draft, type: 'transfer', categoryId: undefined, toAccountId: 'ahmed' }, database);
+      await linkEntry(saved.id!, { day: DAY, key: 'coffee visa#1' }, edited.keys, database, 'visa');
+      expect(await database.transactions.get(saved.id!)).toMatchObject({ accountId: 'cash', toAccountId: 'ahmed' });
+    });
+  });
 });
