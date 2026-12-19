@@ -104,8 +104,15 @@ From top to bottom:
   `ج.م`) sets the currency (reuse `currencyOf`); otherwise the account's main currency. A run of 8 or more digits
   with no separators (a phone number, a code) is never an amount.
 - **Account:** a word matching one of the user's accounts (`visa` → "CIB Visa", `cash` → "Cash") sets the account and
-  is taken out of the note text. Two accounts matching → the row asks the user to pick. No account word → the
-  learned account for the entry's words, else the default expense account (as the editor does).
+  is taken out of the note text. Each line keeps its own account. Two accounts matching → the one whose whole name is
+  written wins (`cib visa` → "CIB Visa" over "CIB Debit"), else the row asks the user to pick. `cash`, `كاش`, `نقدي`,
+  `نقدا` mean the built-in Cash accounts; `ال`, `بال`, `بـ`, `و`… in front of a name still count (`بالفيزا`); a
+  2-letter name counts when it's the whole name (`BM`). No account word → the learned account for the entry's words,
+  else the default expense account (as the editor does).
+- **A saved line given another account (user's decision, 2026-12-19):** `uber 120` saved on Cash, then edited to
+  `uber 120 visa`, is a new entry; before it's saved, Budgy asks "Move it to Visa, or add as new?" (✓, "Confirm N" and
+  the editor alike). Move puts the new entry on the saved transaction and moves it to the line's account. Loans aren't
+  moved.
 - **Person (user's decision):** a person's name (a debt account) makes the entry a loan **only together with a
   lending word**, and that word sets the direction:
   - money out to them: `lent`, `lend`, `سلفت`, `سلف`;

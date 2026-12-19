@@ -3,6 +3,7 @@ import { addDays, dayKey, parseDayKey } from '@/core/utils/period';
 import type { DupeQuery } from '@/features/sms/duplicate';
 import { buildTxRecord, saveTx, type TxDraft } from '@/features/transactions/txRecord';
 import type { NoteEntryRef, Transaction } from '@/shared/models';
+import { wordsOf } from './read';
 
 /** Saves what the user typed as the day's note; the first non-empty text creates it. Only typing calls this. */
 export async function saveNoteText(day: string, text: string, database: BudgyDB = db): Promise<void> {
@@ -55,13 +56,15 @@ const orphanOf = (t: Transaction, note: NoteKeys) => !!t.noteEntry && t.noteEntr
 
 /**
  * Puts the entry on an existing transaction (false when it can't): one with no entry, or whose entry has left the
- * note (`keys`: the entries now in the note).
+ * note (`keys`: the entries now in the note). `moveTo`: the account written on the entry's line, which an income or
+ * expense moves to (a line saved before and since given another account). A loan keeps its accounts.
  */
-export function linkEntry(txId: string, ref: NoteEntryRef, keys: ReadonlySet<string>, database: BudgyDB = db): Promise<boolean> {
+export function linkEntry(txId: string, ref: NoteEntryRef, keys: ReadonlySet<string>, database: BudgyDB = db, moveTo?: string): Promise<boolean> {
   return database.transaction('rw', database.transactions, async () => {
     const tx = await database.transactions.get(txId);
     if (!tx || !alive(tx) || (tx.noteEntry && !orphanOf(tx, { day: ref.day, keys }))) return false;
-    await database.transactions.update(txId, { noteEntry: ref });
+    const move = moveTo && tx.type !== 'transfer' && tx.accountId !== moveTo ? { accountId: moveTo } : {};
+    await database.transactions.update(txId, { noteEntry: ref, ...move });
     return true;
   });
 }
@@ -71,24 +74,31 @@ export async function updateAmount(txId: string, amount: number, database: Budgy
   await database.transactions.update(txId, { amount });
 }
 
+/** The same line, reworded a little: the words of one note hold all the words of the other. */
+function sameLine(a: string | undefined, b: string | undefined): boolean {
+  const [x, y] = [new Set(wordsOf(a ?? '')), new Set(wordsOf(b ?? ''))];
+  if (!x.size || !y.size) return false;
+  const [small, big] = x.size <= y.size ? [x, y] : [y, x];
+  return [...small].every((w) => big.has(w));
+}
+
 /**
  * A live transaction with the same type, amount, currency and account on the same local day that no entry in a note
  * holds: entered by hand, added from a bank text, or saved from an entry since reworded or removed from this note.
+ * One saved from this note may be on another account when it's the same line (`d.note`: the line's words) given an
+ * account since: "uber 120" saved, then "uber 120 visa". Never a loan. Same account first.
  */
-export function findNoteDuplicate(d: DupeQuery, note: NoteKeys, database: BudgyDB = db): Promise<Transaction | undefined> {
+export async function findNoteDuplicate(d: DupeQuery & { note?: string }, note: NoteKeys, database: BudgyDB = db): Promise<Transaction | undefined> {
   const start = parseDayKey(dayKey(new Date(d.date)));
   const end = addDays(start, 1);
-  return database.transactions
+  const found = await database.transactions
     .where('date')
     .between(start.toISOString(), end.toISOString(), true, false)
-    .filter(
-      (x) =>
-        alive(x) &&
-        (!x.noteEntry || orphanOf(x, note)) &&
-        x.type === d.type &&
-        x.amount === d.amount &&
-        x.currency === d.currency &&
-        x.accountId === d.accountId,
-    )
-    .first();
+    .filter((x) => {
+      if (!alive(x) || x.type !== d.type || x.amount !== d.amount || x.currency !== d.currency) return false;
+      if (x.accountId === d.accountId) return !x.noteEntry || orphanOf(x, note);
+      return orphanOf(x, note) && x.type !== 'transfer' && sameLine(x.note, d.note);
+    })
+    .toArray();
+  return found.find((x) => x.accountId === d.accountId) ?? found[0];
 }
