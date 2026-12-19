@@ -745,6 +745,10 @@
       "notes": {
         "title": "Notes",
         "body": "Jot spending while you're out, then confirm it in a tap."
+      },
+      "noteAccounts": {
+        "title": "An account on every line",
+        "body": "Write the account on any line of a note, like \"uber 120 visa\" or \"coffee 45 cash\", and it's saved on that account."
       }
     }
   },

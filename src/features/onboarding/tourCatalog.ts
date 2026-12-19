@@ -91,7 +91,10 @@ export interface Release {
 }
 
 /** Oldest first. Everything shipped before Notes is covered by the welcome slides. */
-export const ALL_RELEASES: Release[] = [{ features: [{ key: 'notes', art: 'log', route: '/notes', tourId: 'notes' }] }];
+export const ALL_RELEASES: Release[] = [
+  { features: [{ key: 'notes', art: 'log', route: '/notes', tourId: 'notes' }] },
+  { features: [{ key: 'noteAccounts', art: 'wallet', route: '/notes', tourId: 'notes' }] },
+];
 
 /**
  * The releases worth announcing on [platform]: features that do not exist

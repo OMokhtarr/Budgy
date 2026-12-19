@@ -10,6 +10,26 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 15) — 2026-12-19
+
+**Release name:** `15 (1.0)`
+
+Notes reads the account on every line, and asks before saving an edited line twice (#80). No cloud change. Build
+with the same `.env.local` as build 14 (`VITE_PRO_GATE=test`).
+
+```
+<en-US>
+• Notes reads the account on every line: write "cib visa", "cash", "كاش", "بالفيزا" or a short name like "BM", and each line is saved on its own account
+• Changed the account on a line you already saved? Budgy asks to move it instead of saving it twice
+</en-US>
+<ar>
+• تقرأ الملاحظات الحساب في كل سطر: اكتب "فيزا" أو "كاش" أو "نقدي" أو "بالفيزا" أو اسمًا قصيرًا مثل "BM"، فيُحفظ كل سطر على حسابه
+• غيّرت حساب سطر حفظته من قبل؟ يسألك Budgy لينقله بدل أن يحفظه مرتين
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 14) — 2026-12-12
 
 **Release name:** `14 (1.0)`
