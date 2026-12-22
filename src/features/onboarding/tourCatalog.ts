@@ -94,6 +94,7 @@ export interface Release {
 export const ALL_RELEASES: Release[] = [
   { features: [{ key: 'notes', art: 'log', route: '/notes', tourId: 'notes' }] },
   { features: [{ key: 'noteAccounts', art: 'wallet', route: '/notes', tourId: 'notes' }] },
+  { features: [{ key: 'noteEdits', art: 'log', route: '/notes', tourId: 'notes' }] },
 ];
 
 /**
