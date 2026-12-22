@@ -109,10 +109,10 @@ From top to bottom:
   `نقدا` mean the built-in Cash accounts; `ال`, `بال`, `بـ`, `و`… in front of a name still count (`بالفيزا`); a
   2-letter name counts when it's the whole name (`BM`). No account word → the learned account for the entry's words,
   else the default expense account (as the editor does).
-- **A saved line given another account (user's decision, 2026-12-19):** `uber 120` saved on Cash, then edited to
-  `uber 120 visa`, is a new entry; before it's saved, Budgy asks "Move it to Visa, or add as new?" (✓, "Confirm N" and
-  the editor alike). Move puts the new entry on the saved transaction and moves it to the line's account. Loans aren't
-  moved.
+- **A saved line given another account (user's decision, 2026-12-19; since 2026-12-22 see "Editing a saved line"):**
+  `uber 120` saved on Cash, then edited to `uber 120 visa`, keeps its transaction and shows **Update**, which moves it
+  to Visa. The question "Move it to Visa, or add as new?" (✓, "Confirm N" and the editor alike) is still asked for a
+  line that lost its transaction some other way (taken out, then written again). Loans aren't moved.
 - **Person (user's decision):** a person's name (a debt account) makes the entry a loan **only together with a
   lending word**, and that word sets the direction:
   - money out to them: `lent`, `lend`, `سلفت`, `سلف`;
@@ -140,17 +140,27 @@ From top to bottom:
 - **Row states**, worked out each time the table is built:
   - *Waiting* — no live transaction carries this entry.
   - *Done* — a live transaction carries it, with the same amount and currency. Faded, struck through.
-  - *Changed since saved (user's decision)* — a live transaction carries it but the amount or currency in the note
-    is now different (`uber 120` confirmed, then edited to `uber 150`). The row shows the saved and the new amount
-    and an **Update** button that changes the saved transaction's amount (and currency) to the note's. Never in
+  - *Changed since saved (user's decision)* — a live transaction carries it but the line now says something else:
+    another amount or currency (`uber 120` confirmed, then edited to `uber 150`), or other words (see "Editing a
+    saved line"). The row shows the saved and the new amount, and what Update would make it, with an **Update**
+    button that puts those on the saved transaction (a different currency opens the editor instead). Never in
     "Confirm N". Tapping the row opens the saved transaction in the editor.
   - *Not money (user's decision)* — the user swiped the row and picked **Not money** (same swipe pattern as elsewhere
     in the app). It moves to the faded "Not read" section at the bottom and stops counting as waiting. The note record
     keeps these keys (`notMoney: string[]`), so they sync and go into backups. Swiping it again offers **It's money**
     to bring it back.
   - *Not read* — no amount found (see "Calls I made", 4). Also in the faded section.
-  Changing an entry's words makes it a different entry: the old transaction stays as it is, and the new words are a
-  waiting row (the duplicate check below catches `uber 120` → `uber 120 to work`).
+- **Editing a saved line (user's decision, 2026-12-22):** a line keeps its transaction as it is edited; it never
+  becomes a new waiting row. When the note's text is saved, the lines left as they were are found first (the longest
+  run in order); the lines between two of them are the edited ones: as many before as after, each is the line in its
+  place, else each goes to the one most like it (words in common, the same amount). The transaction's `noteEntry.key`
+  moves to the line's new key (and a "Not money" mark with it), and `noteEntry.savedAs` keeps the key it was saved
+  under while the words differ from it. Such a row is *Changed* when, besides the amount, the line now reads to a
+  different description, names another account, or reads to another category of the same kind (none read keeps the
+  saved one); **Update** puts those on the transaction and clears `savedAs`. A loan takes only the amount and the
+  words; an instalment plan none. Unsaved typing is carried the same way in memory, so the count doesn't jump, and
+  switching to the table saves the typing first. A line taken out lets go of its key if another line now has it
+  (two coffees, the first taken out: the second keeps its own transaction).
 - A row is fixed in the editor, and saving there confirms it, so there are no half-fixed rows to remember (see
   "Calls I made", 11).
 
@@ -169,7 +179,7 @@ everything else.
    the transactions (`noteEntry`), see "Done entries and days". The cloud stores a record's fields as one JSON
    value, so the new `Transaction` field needs no change to the transactions table; the notes table needs its own
    migration.
-3. **A transaction whose entry is no longer in the note** (the user deleted or reworded the line) is simply not shown
+3. **A transaction whose entry is no longer in the note** (the user deleted the line) is simply not shown
    in the table; the transaction stays. "Waiting" counts on other days are worked out the same way, per day.
 4. **Entries with no number** show at the bottom of the table under "Not read" (faded, no ✓), and don't count as
    waiting. Tapping one opens the editor with its words as the note. This keeps "nothing silently dropped" without

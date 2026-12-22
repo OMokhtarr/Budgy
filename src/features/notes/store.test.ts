@@ -2,7 +2,7 @@ import '@/test/setup-db';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BudgyDB, noteIdOf } from '@/core/db/db';
 import { buildTxRecord, type TxDraft } from '@/features/transactions/txRecord';
-import { confirmDraft, findNoteDuplicate, linkEntry, saveNoteText, setNotMoney, updateAmount } from './store';
+import { confirmDraft, findNoteDuplicate, linkEntry, saveNoteText, setNotMoney, updateFromEntry } from './store';
 
 const database = new BudgyDB('t-notes-store');
 const DAY = '2026-12-12';
@@ -51,8 +51,20 @@ describe('notes store', () => {
 
   it('update amount', async () => {
     const tx = await confirmDraft(draft, database);
-    await updateAmount(tx.id!, 60, database);
+    await updateFromEntry(tx.id!, { amount: 60 }, database);
     expect(await database.transactions.get(tx.id!)).toMatchObject({ amount: 60, noteEntry: draft.noteEntry, categoryId: 'coffee', accountId: 'cash' });
+  });
+
+  it("update takes the line's words, account and category, and forgets what it was saved as", async () => {
+    await saveNoteText(DAY, 'coffee 45', database);
+    const tx = await confirmDraft(draft, database);
+    await saveNoteText(DAY, 'juice 50 visa', database);
+    expect((await database.transactions.get(tx.id!))?.noteEntry).toEqual({ day: DAY, key: 'juice visa#1', savedAs: 'coffee#1' });
+    await updateFromEntry(tx.id!, { amount: 50, note: 'juice', accountId: 'visa', categoryId: 'drinks', subcategoryId: undefined }, database);
+    expect(await database.transactions.get(tx.id!)).toMatchObject({
+      amount: 50, note: 'juice', accountId: 'visa', categoryId: 'drinks', noteEntry: { day: DAY, key: 'juice visa#1' },
+    });
+    expect((await database.transactions.get(tx.id!))?.noteEntry?.savedAs).toBeUndefined();
   });
 
   it('duplicates: bank texts and entries reworded out of the note, not entries still in it', async () => {
@@ -84,6 +96,39 @@ describe('notes store', () => {
     const [a, b] = await Promise.all([confirmDraft(draft, database), confirmDraft(draft, database)]);
     expect(b.id).toBe(a.id);
     expect(await database.transactions.count()).toBe(1);
+  });
+
+  describe('editing a saved line keeps its transaction', () => {
+    it('a reworded line: same transaction, nothing new saved', async () => {
+      await saveNoteText(DAY, 'coffee 45\nuber 120', database);
+      const tx = await confirmDraft({ ...draft, amount: 120, note: 'uber', noteEntry: { day: DAY, key: 'uber#1' } }, database);
+      await saveNoteText(DAY, 'coffee 45\nuber to work 150', database);
+      expect(await database.transactions.count()).toBe(1);
+      expect(await database.transactions.get(tx.id!)).toMatchObject({ amount: 120, note: 'uber', noteEntry: { day: DAY, key: 'uber to work#1', savedAs: 'uber#1' } });
+    });
+
+    it('a line taken out lets go of the key the next line now has', async () => {
+      await saveNoteText(DAY, 'coffee 20\ncoffee 30', database);
+      const first = await confirmDraft({ ...draft, amount: 20 }, database);
+      const second = await confirmDraft({ ...draft, amount: 30, noteEntry: { day: DAY, key: 'coffee#2' } }, database);
+      await saveNoteText(DAY, 'coffee 30', database);
+      expect((await database.transactions.get(second.id!))?.noteEntry?.key).toBe('coffee#1');
+      expect((await database.transactions.get(first.id!))?.noteEntry?.key).not.toBe('coffee#1');
+    });
+
+    it('"not money" stays on the line', async () => {
+      await saveNoteText(DAY, 'meeting at 3', database);
+      await setNotMoney(DAY, 'meeting at#1', true, database);
+      await saveNoteText(DAY, 'meeting with sara at 3', database);
+      expect((await database.notes.get(await noteIdOf(DAY)))?.notMoney).toEqual(['meeting with sara at#1']);
+    });
+
+    it("another day's transactions are not touched", async () => {
+      await saveNoteText(DAY, 'coffee 45', database);
+      const other = await confirmDraft({ ...draft, noteEntry: { day: '2026-12-11', key: 'coffee#1' } }, database);
+      await saveNoteText(DAY, 'coffee to go 45', database);
+      expect((await database.transactions.get(other.id!))?.noteEntry).toEqual({ day: '2026-12-11', key: 'coffee#1' });
+    });
   });
 
   describe('a saved line given another account', () => {
