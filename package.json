@@ -17,6 +17,8 @@
     "android:apk:debug": "node scripts/android-build.mjs assembleDebug",
     "android:apk:release": "node scripts/android-build.mjs assembleRelease",
     "android:aab:release": "node scripts/android-build.mjs bundleRelease",
+    "play:release": "node scripts/play-release.mjs",
+    "test:play-release": "node --test scripts/play-release.test.mjs",
     "android:build:all": "vite build && cap sync android && node scripts/android-build.mjs assembleDebug && node scripts/android-build.mjs bundleRelease",
     "start": "vite --open",
     "build:prod": "npm run build",
