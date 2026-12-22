@@ -18,6 +18,7 @@ import WaitingDaysSheet from './WaitingDaysSheet';
 import { useGuessContext, useNote, useNoteDays, useNoteTxs, useWaitingByDay } from './hooks';
 import type { GuessContext } from './guess';
 import { rowsOf, waitingCount } from './rows';
+import { carryRef, keyCarrier } from './read';
 import { saveNoteText } from './store';
 
 /** Sent with a move to this page: open on `day` (else today); `focus` puts the cursor in the note. */
@@ -148,11 +149,19 @@ function NoteDay({ day, ctx, focus, onFocused, waitingLine }: NoteDayProps) {
     timer.current = setTimeout(flush, SAVE_DELAY_MS);
   };
 
-  // Rows from the text as it is now, saved or not, so the count follows the typing.
-  const rows = useMemo(
-    () => (draft !== undefined && ctx && txs ? rowsOf({ day, text: draft, notMoney: note?.notMoney }, txs, ctx) : undefined),
-    [day, draft, note?.notMoney, txs, ctx],
-  );
+  // Rows from the text as it is now, saved or not, so the count follows the typing. Lines typed over but not saved
+  // yet keep their transactions and "not money" marks, as the save will.
+  const savedText = note?.text ?? '';
+  const rows = useMemo(() => {
+    if (draft === undefined || !ctx || !txs) return undefined;
+    if (draft === savedText) return rowsOf({ day, text: draft, notMoney: note?.notMoney }, txs, ctx);
+    const carry = keyCarrier(savedText, draft);
+    const carried = txs.map((t) => {
+      const ref = carryRef(t.noteEntry!, carry);
+      return ref === t.noteEntry ? t : { ...t, noteEntry: ref };
+    });
+    return rowsOf({ day, text: draft, notMoney: note?.notMoney?.map(carry) }, carried, ctx);
+  }, [day, draft, savedText, note?.notMoney, txs, ctx]);
   const waiting = rows ? waitingCount(rows) : 0;
   // The table's tour, the first time it shows a row to confirm (its targets are only there).
   usePageTour(['notesTable'], { ready: view === 'table' && !!rows?.some((r) => r.state === 'waiting') });
@@ -165,7 +174,16 @@ function NoteDay({ day, ctx, focus, onFocused, waitingLine }: NoteDayProps) {
           <button role="tab" aria-selected={view === 'note'} className={view === 'note' ? 'is-active' : ''} onClick={() => setView('note')}>
             {t('notes.note')}
           </button>
-          <button role="tab" aria-selected={view === 'table'} className={view === 'table' ? 'is-active' : ''} onClick={() => setView('table')}>
+          <button
+            role="tab"
+            aria-selected={view === 'table'}
+            className={view === 'table' ? 'is-active' : ''}
+            onClick={() => {
+              // The table's actions work on saved lines: save the typing first.
+              flush();
+              setView('table');
+            }}
+          >
             {t('notes.table')}
             {waiting > 0 && <span className="b-notes__count b-num">{waiting}</span>}
           </button>

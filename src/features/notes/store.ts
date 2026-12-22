@@ -3,17 +3,30 @@ import { addDays, dayKey, parseDayKey } from '@/core/utils/period';
 import type { DupeQuery } from '@/features/sms/duplicate';
 import { buildTxRecord, saveTx, type TxDraft } from '@/features/transactions/txRecord';
 import type { NoteEntryRef, Transaction } from '@/shared/models';
-import { wordsOf } from './read';
+import { carryRef, isLetGo, keyCarrier, wordsOf } from './read';
 
-/** Saves what the user typed as the day's note; the first non-empty text creates it. Only typing calls this. */
+/**
+ * Saves what the user typed as the day's note; the first non-empty text creates it. Only typing calls this. Each line
+ * keeps what it had as it is edited: its saved transactions and its "not money" mark move to its new key.
+ */
 export async function saveNoteText(day: string, text: string, database: BudgyDB = db): Promise<void> {
   const id = await noteIdOf(day);
-  await database.transaction('rw', database.notes, async () => {
+  await database.transaction('rw', database.notes, database.transactions, async () => {
     const note = await database.notes.get(id);
     if (!note) {
       if (text) await database.notes.add({ id, day, text });
-    } else if (note.text !== text || note.deletedAt) {
-      await database.notes.update(id, { text, deletedAt: undefined });
+      return;
+    }
+    // A deleted note written again starts over: there are no lines to carry.
+    if (note.deletedAt) return void (await database.notes.update(id, { text, deletedAt: undefined }));
+    if (note.text === text) return;
+    const carry = keyCarrier(note.text, text);
+    const notMoney = note.notMoney?.map(carry).filter((k) => !isLetGo(k));
+    await database.notes.update(id, { text, ...(notMoney ? { notMoney } : {}) });
+    const txs = await database.transactions.where('noteEntry.day').equals(day).toArray();
+    for (const t of txs) {
+      const ref = carryRef(t.noteEntry!, carry);
+      if (ref !== t.noteEntry) await database.transactions.update(t.id!, { noteEntry: ref });
     }
   });
 }
@@ -69,9 +82,17 @@ export function linkEntry(txId: string, ref: NoteEntryRef, keys: ReadonlySet<str
   });
 }
 
-/** "Update": the saved transaction takes the note's amount (same currency only; other changes go through the editor). */
-export async function updateAmount(txId: string, amount: number, database: BudgyDB = db): Promise<void> {
-  await database.transactions.update(txId, { amount });
+/** What "Update" puts on a saved transaction from its line as it is now. */
+export type LineChanges = Partial<Pick<Transaction, 'amount' | 'note' | 'accountId' | 'categoryId' | 'subcategoryId'>>;
+
+/** "Update": the saved transaction takes its line's changes (same currency only), and is up to date with its words. */
+export async function updateFromEntry(txId: string, changes: LineChanges, database: BudgyDB = db): Promise<void> {
+  await database.transaction('rw', database.transactions, async () => {
+    const tx = await database.transactions.get(txId);
+    if (!tx || !alive(tx)) return;
+    const noteEntry = tx.noteEntry && { day: tx.noteEntry.day, key: tx.noteEntry.key };
+    await database.transactions.update(txId, { ...changes, ...(noteEntry ? { noteEntry } : {}) });
+  });
 }
 
 /** The same line, reworded a little: the words of one note hold all the words of the other. */

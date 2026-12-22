@@ -12,7 +12,7 @@ import { doneIcon, iconFor } from '@/shared/icons';
 import { tourAttr } from '@/features/onboarding/tourCatalog';
 import type { Account, Transaction } from '@/shared/models';
 import { draftOf, txDateFor, type Row } from './rows';
-import { confirmDraft, findNoteDuplicate, linkEntry, setNotMoney, updateAmount, type NoteKeys } from './store';
+import { confirmDraft, findNoteDuplicate, linkEntry, setNotMoney, updateFromEntry, type NoteKeys } from './store';
 import { useNoteBatchDuplicatePrompt, useNoteDuplicatePrompt } from './useNoteDuplicatePrompt';
 
 /**
@@ -84,12 +84,12 @@ export default function NoteTable({ day, rows, accounts }: { day: string; rows: 
       else if (choice === 'skip' && match) await linkEntry(match.id!, ref(row), note.keys, db, d.accountId);
     });
 
-  /** "Update": the saved transaction takes the note's amount; a different currency goes through the editor. */
+  /** "Update": the saved transaction takes what changed on its line; a different currency goes through the editor. */
   const update = (row: Row) =>
     run(async () => {
       const tx = row.tx!;
       if (row.entry.currency && row.entry.currency !== tx.currency) return void openEditor({ tx });
-      await updateAmount(tx.id!, row.entry.amount!);
+      await updateFromEntry(tx.id!, row.changes ?? {});
     });
 
   const ready = rows.filter((r) => r.ready);
@@ -184,9 +184,9 @@ function TableRow({ row, first, lookups, onEdit, onConfirm, onUpdate, onSwipe }:
   const { accountName, categoryName } = useNames();
   const { accounts, categories } = lookups;
   const sliding = useRef<HTMLIonItemSlidingElement>(null);
-  const { entry, guess, tx, state } = row;
-
-  // A saved row shows what was saved; a waiting one what Budgy guessed.
+  const { entry, guess, state } = row;
+  // A saved row shows what was saved, with what "Update" would change; a waiting one what Budgy guessed.
+  const tx = row.tx && { ...row.tx, ...row.changes };
   const loan = tx ? tx.type === 'transfer' : !!guess.personId;
   const personId = tx ? (accounts.get(tx.accountId)?.group === 'debt' ? tx.accountId : tx.toAccountId) : guess.personId;
   const person = personId ? accounts.get(personId) : undefined;
@@ -241,9 +241,9 @@ function TableRow({ row, first, lookups, onEdit, onConfirm, onUpdate, onSwipe }:
         </div>
         {entry.amount !== undefined && (
           <div className={`b-row__amount b-num ${loan ? 'b-transfer' : isIncome ? 'b-income' : 'b-expense'}`}>
-            {state === 'changed' && tx && (
+            {row.changes?.amount !== undefined && row.tx && (
               <s className="b-row__was" dir="ltr">
-                <MoneyText currency={tx.currency} text={money.plain(tx.amount, tx.currency)} />
+                <MoneyText currency={row.tx.currency} text={money.plain(row.tx.amount, row.tx.currency)} />
               </s>
             )}
             <span dir="ltr">

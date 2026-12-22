@@ -32,6 +32,8 @@ export interface Guess {
   accountId?: string;
   /** The matches, when more than one. */
   accountChoices?: string[];
+  /** The account was written on the line (not guessed from history or the default). */
+  accountWritten?: boolean;
   categoryId?: string;
   subcategoryId?: string;
   /** Set only with a lending word; type is then 'transfer'. */
@@ -278,6 +280,7 @@ export function guessEntry(e: Entry, ctx: GuessContext): Guess {
     type,
     accountId,
     accountChoices,
+    ...(accountHits.size ? { accountWritten: true } : {}),
     categoryId,
     subcategoryId,
     personId,

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { IonIcon, IonModal, IonSpinner, useIonAlert, useIonToast } from '@ionic/react';
-import { closeOutline, searchOutline } from 'ionicons/icons';
+import { searchOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocale, useSettings } from '@/core/contexts/SettingsContext';
 import { dayTimeLabel } from '@/core/utils/period';
 import { SmsInbox } from './native';
 import type { ScanPeriod } from './scan';
 import { useInboxScan } from './useInboxScan';
+import SheetHead from '@/shared/components/SheetHead';
 
 const PERIODS: ScanPeriod[] = ['sinceLast', '3d', '1w', '2w', '1m', '3m', '6m'];
 
@@ -58,12 +59,9 @@ export default function ScanSheet({ isOpen, onClose }: { isOpen: boolean; onClos
       onDidDismiss={onClose}
     >
       <div className="b-sheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t('sms.scanFrom')}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body" role="radiogroup" aria-label={t('sms.scanFrom')}>
           {periods.map((p) => (
             <button

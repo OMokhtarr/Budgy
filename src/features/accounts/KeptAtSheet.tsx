@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { IonIcon, IonModal } from '@ionic/react';
-import { closeOutline } from 'ionicons/icons';
+import { IonModal } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '@/core/contexts/SettingsContext';
 import { db } from '@/core/db/db';
@@ -10,6 +9,7 @@ import { canKeep } from '@/core/utils/keptAt';
 import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import MoneyText from '@/shared/components/MoneyText';
 import type { Account, KeptPart } from '@/shared/models';
+import SheetHead from '@/shared/components/SheetHead';
 
 interface Props {
   /** The savings (or investment) account whose money is placed; null keeps the sheet closed. */
@@ -113,12 +113,9 @@ export default function KeptAtSheet({ account, onClose }: Props) {
       onDidDismiss={onClose}
     >
       <div className="b-sheet b-keptsheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t('kept.title', { name: account ? accountName(account) : '' })}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           {currencies.length === 1 && (
             <div className="b-combine__net">

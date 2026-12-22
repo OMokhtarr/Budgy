@@ -22,6 +22,7 @@ import { useTxEditor, type EditorInit } from '@/core/contexts/TxEditorContext';
 import type { Account, Category, Transaction, TxType } from '@/shared/models';
 import Bubble from '@/shared/components/Bubble';
 import { iconFor } from '@/shared/icons';
+import { grabOnlyFromHead } from '@/shared/grabOnlyFromHead';
 import { useDuplicatePrompt } from '@/features/sms/useDuplicatePrompt';
 import { buildTxRecord, saveTx } from './txRecord';
 import { duplicateCheckFor } from './duplicateCheck';
@@ -668,7 +669,7 @@ export default function TransactionEditor({ init, onClose }: { init: EditorInit;
     <div className="b-editor" style={{ '--accent': accent } as CSSProperties}>
       {init.header != null && <div className="b-editor__header">{init.header}</div>}
       <div className="b-editor__sheet">
-        <div className="b-fromto" {...tourAttr('editor.fromto')}>
+        <div className="b-fromto" ref={grabOnlyFromHead} {...tourAttr('editor.fromto')}>
           {fromBox}
           {toBox}
         </div>

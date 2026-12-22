@@ -2,6 +2,7 @@ import { IonIcon, IonModal } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 import { nextIcon } from '@/shared/icons';
 import { useDayLabel } from './DayBar';
+import SheetHead from '@/shared/components/SheetHead';
 
 /** The other days with entries waiting, newest first: "Fri 11 Dec · 3 waiting ›". Tapping one goes to it. */
 export default function WaitingDaysSheet({ isOpen, days, onPick, onClose }: {
@@ -17,7 +18,9 @@ export default function WaitingDaysSheet({ isOpen, days, onPick, onClose }: {
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet">
-        <h2 className="b-period__sheet-title">{t('notes.waitingTitle')}</h2>
+        <SheetHead>
+          <h2 className="b-period__sheet-title">{t('notes.waitingTitle')}</h2>
+        </SheetHead>
         <div className="b-card b-notes__days">
           {newestFirst.map(([day, count]) => (
             <button

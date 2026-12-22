@@ -166,6 +166,8 @@ export interface Transaction extends Synced {
 export interface NoteEntryRef {
   day: string;
   key: string;
+  /** The key it was saved under, while the line's words have changed since: the table offers "Update". */
+  savedAs?: string;
 }
 
 /** One day's note, as the user typed it. Its id comes from the day, so every phone edits the same record. Synced. */

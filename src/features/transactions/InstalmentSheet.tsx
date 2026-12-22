@@ -10,6 +10,7 @@ import { cleanNumberInput, parseNumber } from '@/core/utils/number';
 import { instalmentForm, type InstalmentChoice } from '@/features/accounts/card/instalments';
 import type { Account } from '@/shared/models';
 import { lastAccount } from './TransactionEditor';
+import SheetHead from '@/shared/components/SheetHead';
 
 export type { InstalmentChoice };
 
@@ -85,9 +86,9 @@ export default function InstalmentSheet({ isOpen, amount, currency, card, accoun
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet">
-        <div className="b-sheet__head">
+        <SheetHead>
           <h2 className="b-card-sheet__title">{t('instalments.title')}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           <div className="b-field">
             <span>{t('instalments.amountIs')}</span>

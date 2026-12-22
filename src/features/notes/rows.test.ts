@@ -63,6 +63,43 @@ describe('rowsOf', () => {
   });
 });
 
+describe('a saved line edited since', () => {
+  const reworded = (key: string, savedAs: string, over: Partial<Transaction> = {}) =>
+    saved(DAY, key, 120, { note: 'uber', categoryId: 'transport', ...over, noteEntry: { day: DAY, key, savedAs } });
+
+  it('keeps its transaction; a new amount is changed, the words left alone are done', () => {
+    const [row] = rowsOf(note('uber 150'), [saved(DAY, 'uber#1', 120, { note: 'uber', categoryId: 'transport' })], ctx);
+    expect(row.state).toBe('changed');
+    expect(row.changes).toEqual({ amount: 150 });
+  });
+
+  it("new words: Update takes the line's description and the category read from it", () => {
+    const [row] = rowsOf(note('coffee to go 120'), [reworded('coffee to go#1', 'uber#1')], ctx);
+    expect(row.state).toBe('changed');
+    expect(row.tx?.id).toBe('tx-coffee to go#1');
+    expect(row.changes).toEqual({ note: 'coffee to go', categoryId: 'coffee' });
+    expect(waitingCount([row])).toBe(1);
+  });
+
+  it('another account written on the line moves it; no category read keeps the saved one', () => {
+    const [row] = rowsOf(note('uber 120 visa'), [reworded('uber visa#1', 'uber#1')], ctx);
+    expect(row.changes).toEqual({ accountId: 'visa' });
+    const [plain] = rowsOf(note('xyz 120'), [reworded('xyz#1', 'uber#1')], ctx);
+    expect(plain.changes).toEqual({ note: 'xyz' });
+  });
+
+  it('reworded to what it already says is done', () => {
+    const [row] = rowsOf(note('uber 120 cash out'), [reworded('uber cash out#1', 'uber#1')], ctx);
+    expect(row.state).toBe('done');
+  });
+
+  it("a loan takes only the words and the amount", () => {
+    const loan = reworded('lent ahmed back#1', 'lent ahmed#1', { type: 'transfer', note: 'lent ahmed', categoryId: undefined, accountId: 'cash-out', toAccountId: 'ahmed' });
+    const [row] = rowsOf(note('lent ahmed back 200 visa'), [{ ...loan, noteEntry: { day: DAY, key: 'lent ahmed back visa#1', savedAs: 'lent ahmed#1' } }], ctx);
+    expect(row.changes).toEqual({ amount: 200, note: row.guess.note });
+  });
+});
+
 describe('draftOf', () => {
   it('drafts', () => {
     const [row] = rowsOf({ day: '2026-12-05', text: 'uber 120 visa' }, [], ctx);

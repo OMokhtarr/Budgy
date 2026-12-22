@@ -6,7 +6,8 @@ import { dayKey, parseDayKey } from '@/core/utils/period';
 import { rateToSave } from '@/core/utils/txRate';
 import type { TxDraft } from '@/features/transactions/txRecord';
 import { guessEntry, type Guess, type GuessContext } from './guess';
-import { readNote, type Entry } from './read';
+import type { LineChanges } from './store';
+import { readNote, rewordedSince, type Entry } from './read';
 
 export type RowState = 'waiting' | 'done' | 'changed' | 'notMoney' | 'notRead';
 
@@ -16,6 +17,8 @@ export interface Row {
   guess: Guess;
   /** The live transaction confirmed from this entry, if any. */
   tx?: Transaction;
+  /** Changed: what "Update" puts on `tx` from the line as it is now (empty when only the currency differs). */
+  changes?: LineChanges;
   /** Waiting, nothing missing, and not a loan (nor a lending word): "Confirm N" saves it. */
   ready: boolean;
 }
@@ -30,24 +33,47 @@ export function rowsOf(note: Pick<Note, 'day' | 'text' | 'notMoney'>, txs: Trans
     if (alive(t) && t.noteEntry?.day === note.day && !byKey.has(t.noteEntry.key)) byKey.set(t.noteEntry.key, t);
   }
   const notMoney = new Set(note.notMoney ?? []);
-  return readNote(note.text).map((entry) => {
+  return readNote(note.text).map((entry): Row => {
     const guess = guessEntry(entry, ctx);
     const tx = byKey.get(entry.key);
-    const state = stateOf(entry, tx, notMoney.has(entry.key));
+    if (tx) {
+      const changes = changesOf(entry, guess, tx);
+      return { entry, state: changes ? 'changed' : 'done', guess, tx, ...(changes ? { changes } : {}), ready: false };
+    }
+    const state: RowState = notMoney.has(entry.key) ? 'notMoney' : entry.amount === undefined ? 'notRead' : 'waiting';
     const ready = state === 'waiting' && !guess.personId && !guess.lending && complete(entry, guess);
     return { entry, state, guess, tx, ready };
   });
 }
 
-function stateOf(entry: Entry, tx: Transaction | undefined, notMoney: boolean): RowState {
-  if (tx) {
-    // Saved as an instalment plan: the transaction is one month, the note the whole price.
-    if (entry.amount === undefined || tx.instalment) return 'done';
-    const sameCurrency = !entry.currency || entry.currency === tx.currency;
-    return entry.amount === tx.amount && sameCurrency ? 'done' : 'changed';
-  }
-  if (notMoney) return 'notMoney';
-  return entry.amount === undefined ? 'notRead' : 'waiting';
+/**
+ * How a saved line differs from its transaction, or undefined when it doesn't: its amount, or another currency (then
+ * the editor decides); and when its words changed since it was saved, its description, the account written on it and
+ * the category read from it. A loan takes only the amount and the words; an instalment plan none (the transaction is
+ * one month, the line the whole price).
+ */
+function changesOf(entry: Entry, guess: Guess, tx: Transaction): LineChanges | undefined {
+  if (tx.instalment) return undefined;
+  const out: LineChanges = {
+    ...(entry.amount !== undefined && entry.amount !== tx.amount ? { amount: entry.amount } : {}),
+    ...(tx.noteEntry && rewordedSince(tx.noteEntry, entry) ? wordChanges(guess, tx) : {}),
+  };
+  const otherCurrency = !!entry.currency && entry.currency !== tx.currency;
+  return Object.keys(out).length || otherCurrency ? out : undefined;
+}
+
+/** What a line's new words change: its description; unless a loan, the account written and the category read. */
+function wordChanges(guess: Guess, tx: Transaction): LineChanges {
+  const out: LineChanges = {};
+  if ((guess.note || undefined) !== (tx.note || undefined)) out.note = guess.note;
+  if (tx.type === 'transfer' || guess.personId) return out;
+  if (guess.accountWritten && guess.accountId && guess.accountId !== tx.accountId) out.accountId = guess.accountId;
+  // Only a category read from the words, of the same kind (a type change goes through the editor); none read keeps
+  // the saved one.
+  if (!guess.categoryId || guess.type !== tx.type) return out;
+  if (guess.categoryId !== tx.categoryId) return { ...out, categoryId: guess.categoryId, subcategoryId: guess.subcategoryId };
+  if (guess.subcategoryId && guess.subcategoryId !== tx.subcategoryId) out.subcategoryId = guess.subcategoryId;
+  return out;
 }
 
 /** Amount, account, and a category (or a person): what a save needs, before currencies are checked. */
@@ -62,9 +88,11 @@ export function waitingCount(rows: Row[]): number {
 
 type NoteText = Pick<Note, 'day' | 'text' | 'notMoney'>;
 
-/** What a day's count depends on, besides the guess context: its text, "not money" keys and saved transactions. */
+/** What a day's count depends on, besides the guess context: its text, "not money" keys and what its lines saved. */
 function signatureOf(note: NoteText, txs: Transaction[]): string {
-  const saved = txs.map((t) => [t.id, t.noteEntry?.key, t.amount, t.currency, t.instalment ? 1 : 0, t.deletedAt ?? ''].join(':'));
+  const saved = txs.map((t) =>
+    [t.id, t.noteEntry?.key, t.noteEntry?.savedAs, t.amount, t.currency, t.note, t.type, t.accountId, t.categoryId, t.subcategoryId, t.instalment ? 1 : 0, t.deletedAt ?? ''].join(':'),
+  );
   return JSON.stringify([note.text, note.notMoney ?? [], saved]);
 }
 

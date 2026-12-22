@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { IonIcon, IonModal } from '@ionic/react';
-import { businessOutline, closeOutline } from 'ionicons/icons';
+import { businessOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useAccountFilter } from '@/core/contexts/AccountFilterContext';
 import { selectedByDefault } from '@/core/utils/accountFilter';
@@ -13,6 +13,7 @@ import MoneyText from '@/shared/components/MoneyText';
 import type { Account, AccountGroup } from '@/shared/models';
 import { canPlace, shownAmounts } from '@/core/utils/keptAt';
 import KeptAtSheet from './KeptAtSheet';
+import SheetHead from '@/shared/components/SheetHead';
 
 const GROUPS: AccountGroup[] = ['regular', 'savings', 'debt'];
 
@@ -86,12 +87,9 @@ export default function AccountsFilterSheet({ isOpen, onClose }: { isOpen: boole
       onDidDismiss={onClose}
     >
       <div className="b-sheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t('filter.title')}</h2>
-        </div>
+        </SheetHead>
 
         <div className="b-sheet__body">
           {GROUPS.map((g) => {

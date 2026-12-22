@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fold, readNote } from './read';
+import { carryKeys, carryRef, fold, keyCarrier, readNote } from './read';
 
 describe('readNote', () => {
   it('splits on lines, commas and the Arabic comma, not inside numbers', () => {
@@ -56,5 +56,55 @@ describe('readNote', () => {
     expect(only).toMatchObject({ words: [], key: '#1', amount: 45 });
     expect(readNote('call mom')[0].amount).toBeUndefined();
     expect(readNote('coffee 45,')).toHaveLength(1);
+  });
+});
+
+describe('carryKeys: each line keeps its key as the note is edited', () => {
+  const moves = (before: string, after: string) => Object.fromEntries(carryKeys(before, after));
+
+  it('a reworded line, alone or between lines left as they were', () => {
+    expect(moves('uber 120', 'uber to work 120')).toEqual({ 'uber#1': 'uber to work#1' });
+    expect(moves('coffee 45\nuber 120\nlunch 200', 'coffee 45\ntaxi 150 visa\nlunch 200')).toEqual({
+      'coffee#1': 'coffee#1',
+      'uber#1': 'taxi visa#1',
+      'lunch#1': 'lunch#1',
+    });
+  });
+
+  it('lines added, taken out or moved keep the others where they are', () => {
+    expect(moves('coffee 45\nuber 120', 'bread 10\ncoffee 45\nuber 120')).toEqual({ 'coffee#1': 'coffee#1', 'uber#1': 'uber#1' });
+    expect(moves('coffee 45\nuber 120', 'uber 120')).toEqual({ 'coffee#1': undefined, 'uber#1': 'uber#1' });
+    // Two coffees, the first taken out: the second is now coffee#1.
+    expect(moves('coffee 20\ncoffee 30', 'coffee 30')).toEqual({ 'coffee#1': undefined, 'coffee#2': 'coffee#1' });
+  });
+
+  it('a line reworded while another is added goes to the one it is like', () => {
+    expect(moves('coffee 45\nuber 120', 'coffee 45\nbread 10\nuber to work 120')).toEqual({ 'coffee#1': 'coffee#1', 'uber#1': 'uber to work#1' });
+    // Nothing alike: a new line, and the old one went.
+    expect(moves('uber 120', 'bread 10\njuice 5')).toEqual({ 'uber#1': undefined });
+  });
+});
+
+describe('keyCarrier and carryRef', () => {
+  const DAY = '2026-12-12';
+
+  it("a reworded line's transaction remembers the key it was saved under, until the words come back", () => {
+    const ref = carryRef({ day: DAY, key: 'uber#1' }, keyCarrier('uber 120', 'uber to work 120'));
+    expect(ref).toEqual({ day: DAY, key: 'uber to work#1', savedAs: 'uber#1' });
+    expect(carryRef(ref, keyCarrier('uber to work 120', 'uber to the office 120'))).toEqual({ day: DAY, key: 'uber to the office#1', savedAs: 'uber#1' });
+    expect(carryRef(ref, keyCarrier('uber to work 120', 'uber 150'))).toEqual({ day: DAY, key: 'uber#1' });
+  });
+
+  it('a line that only changed place is not reworded; one left alone is the same object', () => {
+    const carry = keyCarrier('coffee 20\ncoffee 30', 'coffee 30');
+    expect(carryRef({ day: DAY, key: 'coffee#2' }, carry)).toEqual({ day: DAY, key: 'coffee#1' });
+    const same = { day: DAY, key: 'lunch#1' };
+    expect(carryRef(same, keyCarrier('lunch 200', 'lunch 200\ncoffee 45'))).toBe(same);
+  });
+
+  it("a line that went lets go of a key another line now has, and keeps one nobody has", () => {
+    const carry = keyCarrier('coffee 20\ncoffee 30', 'coffee 30');
+    expect(carryRef({ day: DAY, key: 'coffee#1' }, carry).key).not.toBe('coffee#1');
+    expect(keyCarrier('uber 120\ncoffee 45', 'coffee 45')('uber#1')).toBe('uber#1');
   });
 });
