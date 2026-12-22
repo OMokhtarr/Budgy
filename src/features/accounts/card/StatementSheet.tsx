@@ -1,6 +1,5 @@
 import { useRef } from 'react';
-import { IonIcon, IonModal } from '@ionic/react';
-import { closeOutline } from 'ionicons/icons';
+import { IonModal } from '@ionic/react';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '@/core/contexts/SettingsContext';
 import type { UpcomingStatement } from '@/core/utils/creditCard';
@@ -8,6 +7,7 @@ import MoneyText from '@/shared/components/MoneyText';
 import type { Account, Amounts, CreditCard } from '@/shared/models';
 import { useDayMonth } from './CardBlocks';
 import CardTxRow from './CardTxRow';
+import SheetHead from '@/shared/components/SheetHead';
 
 /**
  * What's on one upcoming statement: for the next one, the last statement's unpaid rest or what was paid beyond it;
@@ -31,12 +31,9 @@ export default function StatementSheet({ account, statement, onClose }: {
   return (
     <IonModal className="b-sheet-modal" isOpen={statement != null} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{shown && t('cards.statementSheetTitle', { date: dayMonth(shown.statementOn), due: dayMonth(shown.dueOn) })}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           <div className="b-card b-rlist">
             {shown?.carried && <AmountsRow account={account} label={t('cards.statementCarried')} amounts={shown.carried} />}

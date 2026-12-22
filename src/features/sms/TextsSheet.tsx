@@ -1,11 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { IonIcon, IonModal } from '@ionic/react';
-import { closeOutline } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useMoney } from '@/core/contexts/SettingsContext';
 import { useAccounts, useNames } from '@/core/db/hooks';
 import { iconFor } from '@/shared/icons';
 import type { SmsPending } from '@/shared/models';
+import SheetHead from '@/shared/components/SheetHead';
 
 export interface SheetPart {
   item: SmsPending;
@@ -33,12 +33,9 @@ export default function TextsSheet({ isOpen, title, parts, onPickAccount, childr
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet b-textssheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{title}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           {parts.map(({ item, accountId }) => {
             const account = accounts?.find((a) => a.id === accountId);

@@ -1,5 +1,5 @@
 import { IonChip, IonIcon, IonItem, IonLabel, IonList, IonModal, IonNote, IonToggle, useIonAlert, useIonToast } from '@ionic/react';
-import { add, closeCircle, closeOutline } from 'ionicons/icons';
+import { add, closeCircle } from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '@/core/contexts/SettingsContext';
 import { usePro } from '@/core/pro/ProContext';
@@ -10,6 +10,7 @@ import { useLearned } from './hooks';
 import { addKeyword, removeKeyword } from './keywordList';
 import { clearIgnoredPending } from './scan';
 import type { SmsPermission } from './useSmsPermission';
+import SheetHead from '@/shared/components/SheetHead';
 
 /** Why texts can't be read: the permission was refused, or checking it failed. */
 export function PermissionNotes({ perm }: { perm: SmsPermission }) {
@@ -106,12 +107,9 @@ export default function SmsSettingsSheet({ isOpen, onClose, perm }: { isOpen: bo
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t('sms.settingsTitle')}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           <IonList inset>
             <IonItem>

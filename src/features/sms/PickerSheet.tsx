@@ -1,7 +1,6 @@
-import { IonIcon, IonModal } from '@ionic/react';
-import { closeOutline } from 'ionicons/icons';
-import { useTranslation } from 'react-i18next';
+import { IonModal } from '@ionic/react';
 import Bubble from '@/shared/components/Bubble';
+import SheetHead from '@/shared/components/SheetHead';
 
 export interface PickerItem {
   id: string;
@@ -32,8 +31,6 @@ interface Props {
 
 /** Bottom sheet with a grid of accounts or categories, as in the editor's picker. Picking calls `onPick`, then `onClose`. */
 export default function PickerSheet({ isOpen, title, items, selectedId, sections = [], onPick, onClose }: Props) {
-  const { t } = useTranslation();
-
   const grid = (list: PickerItem[], add?: PickerSection) => (
     <div className="b-picker__grid">
       {list.map((it) => (
@@ -69,12 +66,9 @@ export default function PickerSheet({ isOpen, title, items, selectedId, sections
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet b-pickersheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           {title && <h2>{title}</h2>}
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           {grid(items)}
           {sections.map((section) => (

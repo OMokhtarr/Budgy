@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { IonIcon, IonModal, IonSearchbar } from '@ionic/react';
-import { closeOutline, receiptOutline } from 'ionicons/icons';
+import { receiptOutline } from 'ionicons/icons';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { useLocale, useMoney } from '@/core/contexts/SettingsContext';
@@ -10,6 +10,7 @@ import Avatar from '@/shared/components/Avatar';
 import MoneyText from '@/shared/components/MoneyText';
 import type { Transaction } from '@/shared/models';
 import { purchaseChoices, recentExpenses } from './grouping';
+import SheetHead from '@/shared/components/SheetHead';
 
 /** How far back the purchases to take money off go. */
 const DAYS = 30;
@@ -43,12 +44,9 @@ export default function PurchasePickerSheet({ isOpen, onPick, onClose }: Props) 
   return (
     <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
       <div className="b-sheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={onClose} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t('sms.pickPurchase')}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           <IonSearchbar className="b-search" value={query} debounce={150} placeholder={t('sms.searchPurchases')} onIonInput={(e) => setQuery(e.detail.value ?? '')} />
           {purchases && shown.length === 0 && (

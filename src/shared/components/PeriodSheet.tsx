@@ -6,6 +6,7 @@ import { usePeriod } from '@/core/contexts/PeriodContext';
 import { useLocale, useSettings } from '@/core/contexts/SettingsContext';
 import { addDays, dayKey, formatRange, parseDayKey, rangeFor, setRangeDay, type RangeDraft } from '@/core/utils/period';
 import type { DateRange } from '@/shared/models';
+import SheetHead from '@/shared/components/SheetHead';
 
 interface TileProps {
   /** A small number in a box, like a calendar page... */
@@ -98,7 +99,9 @@ export default function PeriodSheet({ isOpen, label, onClose }: { isOpen: boolea
     <>
       <IonModal className="b-sheet-modal" isOpen={isOpen} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={onClose}>
         <div className="b-sheet">
-          <h2 className="b-period__sheet-title">{t('period.choose')}</h2>
+          <SheetHead>
+            <h2 className="b-period__sheet-title">{t('period.choose')}</h2>
+          </SheetHead>
           <div className="b-periodgrid">
             <Tile wide num="31" title={t('period.selectRange')} sub={label} onClick={() => setPicker('range')} />
             <Tile icon={infiniteOutline} title={t('period.all')} onClick={() => show('all')} />

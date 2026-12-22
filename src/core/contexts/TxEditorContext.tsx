@@ -67,7 +67,7 @@ export function TxEditorProvider({ children }: { children: React.ReactNode }) {
   return (
     <TxEditorContext.Provider value={open}>
       {children}
-      {/* Bottom sheet sized to its content; swipe down or tap outside to close. */}
+      {/* Bottom sheet sized to its content; drag its From / To band down or tap outside to close. */}
       <IonModal
         className="b-editor-modal"
         isOpen={isOpen}

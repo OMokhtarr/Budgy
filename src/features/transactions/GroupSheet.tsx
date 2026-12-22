@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { IonIcon, IonModal, useIonActionSheet, useIonAlert } from '@ionic/react';
-import { arrowUndoOutline, closeOutline, ellipsisVertical, trashOutline } from 'ionicons/icons';
+import { arrowUndoOutline, ellipsisVertical, trashOutline } from 'ionicons/icons';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { useConverter, useMoney } from '@/core/contexts/SettingsContext';
@@ -13,6 +13,7 @@ import { iconFor } from '@/shared/icons';
 import { deleteGroup, groupRows, setGroupCategory, setGroupNote, ungroup } from './bulk';
 import { foldGroups, groupFlows, moneyBackTotals } from './groups';
 import { useRequirePro } from '@/core/pro/useRequirePro';
+import SheetHead from '@/shared/components/SheetHead';
 
 interface Props {
   /** The group to show; null keeps the sheet closed. */
@@ -113,12 +114,9 @@ export default function GroupSheet({ groupId, onClose }: Props) {
   return (
     <IonModal className="b-sheet-modal" isOpen={groupId != null} breakpoints={[0, 1]} initialBreakpoint={1} handle={false} onDidDismiss={close}>
       <div className="b-sheet b-groupsheet">
-        <div className="b-sheet__head">
-          <button className="b-iconbtn" onClick={close} aria-label={t('common.close')}>
-            <IonIcon icon={closeOutline} />
-          </button>
+        <SheetHead>
           <h2>{t(group?.flow === 'income' ? 'transactions.groupReceived' : 'transactions.groupSpent')}</h2>
-        </div>
+        </SheetHead>
         <div className="b-sheet__body">
           <div className="b-combine__net">
             <span>{t(group?.flow === 'income' ? 'sms.netReceived' : 'sms.netSpent')}</span>
