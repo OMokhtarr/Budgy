@@ -23,6 +23,26 @@ Before every upload:
 
 The bundle is written to `android/app/build/outputs/bundle/release/app-release.aab`.
 
+### Releasing from the command line
+
+Once the bundle is built, `npm run play:release` creates its release: it uploads the bundle to closed testing with the
+name and notes from `RELEASE-NOTES.md`. It shows the release and asks before publishing.
+
+- `npm run play:release -- --check` only checks the version, bundle and notes; nothing is sent.
+- `npm run play:release -- --draft` leaves a draft to finish in Play Console.
+- `npm run play:release -- --track NAME` uses another track. The default, `alpha`, is Play's first closed testing
+  track; a closed track you made yourself goes by its own name. A wrong name lists the ones there are.
+
+Set it up once:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), pick a project and enable the **Google Play Android
+   Developer API**.
+2. Under **IAM & Admin → Service accounts**, create an account (it needs no Google Cloud role). On its **Keys** tab,
+   add a JSON key and save the file as `android/play-service-account.json`. It's git-ignored; treat it like the keystore.
+3. In Play Console, under **Users and permissions**, invite the service account's email address. Give it access to
+   Budgy only, with **View app information** and **Release apps to testing tracks**. Without the production permission,
+   the key can't publish to production.
+
 ## Links
 
 | What | URL |

@@ -24,6 +24,9 @@ plugins/*/android/build/
 *.jks
 keystore.properties
 
+# Google Play service account key (npm run play:release): never commit
+android/play-service-account*.json
+
 # Supabase local state
 supabase/.branches/
 supabase/.temp/
