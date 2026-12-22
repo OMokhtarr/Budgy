@@ -10,6 +10,28 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 16) — 2026-12-22
+
+**Release name:** `16 (1.0)`
+
+An edited line in Notes keeps its transaction, and only a sheet's top edge drags it closed (#82). No cloud change.
+Build with the same `.env.local` as build 15 (`VITE_PRO_GATE=test`).
+
+```
+<en-US>
+• Edit a line you already saved in Notes and it keeps its transaction. Tap Update to bring over the new amount, words, account or category
+• Scrolling a list no longer closes its sheet by accident. To close a sheet, drag the bar at its top down or tap outside it
+• Adding a transaction? Dragging inside the form no longer closes it
+</en-US>
+<ar>
+• عدّل سطرًا حفظته في الملاحظات فتبقى معاملته كما هي. اضغط "تحديث" لينتقل إليها المبلغ أو الكلام أو الحساب أو الفئة الجديدة
+• لم يعد تمرير القائمة يغلق النافذة بالخطأ. لإغلاقها، اسحب الشريط في أعلاها إلى الأسفل أو اضغط خارجها
+• تضيف معاملة؟ لم يعد السحب داخل النموذج يغلقه
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 15) — 2026-12-19
 
 **Release name:** `15 (1.0)`

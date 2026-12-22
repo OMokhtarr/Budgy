@@ -749,6 +749,10 @@
       "noteAccounts": {
         "title": "An account on every line",
         "body": "Write the account on any line of a note, like \"uber 120 visa\" or \"coffee 45 cash\", and it's saved on that account."
+      },
+      "noteEdits": {
+        "title": "Edit a saved line",
+        "body": "Change a line you already saved, like \"uber 120\" to \"uber to work 150\", then tap Update. Its transaction changes too, with no second copy."
       }
     }
   },
