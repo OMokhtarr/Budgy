@@ -32,15 +32,15 @@
 - `shouldPrompt(version: number, last: Answer | null, now: number): boolean`
 - `parseAnswer(raw: string | null): Answer | null`
 
-- [ ] Write failing tests for: available/unavailable/in progress/invalid code; never answered; under and at 1 day; newer version within the day; future-dated answer; corrupt answer.
-- [ ] `npx vitest run src/features/update` fails, implement, passes. Commit.
+- [x] Write failing tests for: available/unavailable/in progress/invalid code; never answered; under and at 1 day; newer version within the day; future-dated answer; corrupt answer.
+- [x] `npx vitest run src/features/update` fails, implement, passes. Commit.
 
 ### Task 2: Prompt
 **Files:** Create `src/features/update/updateChecker.ts` (`createUpdateChecker(deps: UpdateDeps): { check(): Promise<void>; stop(): void }`), `src/features/update/play.ts` (the plugin calls), `src/features/update/UpdatePrompt.tsx`; Test `src/features/update/updateChecker.test.ts`; Modify `src/App.tsx`, `src/core/lock/LockProvider.tsx` (add `open: boolean` to `AppLockValue`), both locale files (`update.title/message/later/action`), `package.json`, generated Android Gradle files, `README.md`, `docs/play-store.md`
 
 **Consumes:** Task 1's functions; `useTours().deckOpen`; `useAppLock().open`; `isOverlayOpen(document)`.
 
-- [ ] Install the plugin at exactly `8.1.1`; `npx cap update android` to register it.
-- [ ] Write failing checker tests: Later and Update both save an answer, only Update opens the store; one check at a time, also while the message is up; a held message shows once when nothing is in the way; stopping while held shows nothing; a failed check is silent and the next one runs. Implement, passes.
-- [ ] Build the component: check on mount and on `resume`, one check at a time; hold the message until unlocked, no deck, no overlay or tour step; save the answer under `budgy-update-answer` when the alert closes, whichever way; Update calls `AppUpdate.openAppStore()`.
-- [ ] `npm run typecheck` and `npm test` pass. Check the alert in the browser with a simulated Play answer, in English and Arabic. Commit.
+- [x] Install the plugin at exactly `8.1.1`; `npx cap update android` to register it.
+- [x] Write failing checker tests: Later and Update both save an answer, only Update opens the store; one check at a time, also while the message is up; a held message shows once when nothing is in the way; stopping while held shows nothing; a failed check is silent and the next one runs. Implement, passes.
+- [x] Build the component: check on mount and on `resume`, one check at a time; hold the message until unlocked, no deck, no overlay or tour step; save the answer under `budgy-update-answer` when the alert closes, whichever way; Update calls `AppUpdate.openAppStore()`.
+- [x] `npm run typecheck` and `npm test` pass. Check the alert in the browser with a simulated Play answer, in English and Arabic. Commit.
