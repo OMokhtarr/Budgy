@@ -14,6 +14,7 @@ import { budgetInBase, categoryAmounts, currencyOfCategory } from '@/core/utils/
 import AppHeader from '@/shared/components/AppHeader';
 import PeriodBar from '@/shared/components/PeriodBar';
 import { usePeriodSwipe } from '@/shared/hooks/useSwipe';
+import { useFitHeight } from '@/shared/hooks/useFitHeight';
 import { useDragReorder } from '@/shared/hooks/useDragReorder';
 import { useLongPress } from '@/shared/hooks/useLongPress';
 import Donut from '@/shared/components/Donut';
@@ -33,7 +34,7 @@ import { usePageTour } from '@/features/onboarding/usePageTour';
  * Tap a category to add a transaction to it; hold it to see its transactions. Accounts with "Display in
  * expenses" on (but Cash In and Cash Out) follow as square tiles: tap one to send it money. Each tile shows the money moved to it in
  * the period; for savings that counts as spending, for a debt only what you lend, for an everyday account none. In
- * edit mode, hold a category or an account and drag it to move it.
+ * edit mode, hold a category or an account and drag it to move it. The page shrinks to fit the screen, so it doesn't scroll.
  */
 export default function CategoriesPage() {
   const { t } = useTranslation();
@@ -44,6 +45,7 @@ export default function CategoriesPage() {
   const { tiles, selected, isDefault } = useAccountFilter();
   const { range, mode } = usePeriod();
   const contentRef = usePeriodSwipe();
+  const { pageRef, overflows } = useFitHeight(contentRef);
 
   const [kind, setKind] = useState<Flow>('expense');
   const [editMode, setEditMode] = useState(false);
@@ -132,9 +134,9 @@ export default function CategoriesPage() {
         </IonToolbar>
       </IonHeader>
 
-      <IonContent ref={contentRef}>
-        <div className="b-page b-catpage">
-          {editMode && <p className="b-muted" style={{ textAlign: 'center', fontSize: 13, margin: '10px 0 0' }}>{t('categories.editHint')}</p>}
+      <IonContent ref={contentRef} scrollY={overflows}>
+        <div ref={pageRef} className="b-page b-catpage">
+          {editMode && <p className="b-muted" style={{ textAlign: 'center', fontSize: 13, margin: '4px 0 6px' }}>{t('categories.editHint')}</p>}
 
           <div className={`b-catgrid ${editMode ? 'b-catgrid--edit' : ''}`}>
             {/* Tapping the middle switches between expense and income categories. */}

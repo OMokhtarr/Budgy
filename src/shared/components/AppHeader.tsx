@@ -100,7 +100,7 @@ export default function AppHeader({ end }: { end?: ReactNode }) {
       <AccountsFilterSheet isOpen={filterOpen} onClose={() => setFilterOpen(false)} />
     </IonToolbar>
     {keptNote && (
-      <IonToolbar className="b-toolbar">
+      <IonToolbar className="b-toolbar b-keptbar">
         <button className="b-keptnote" onClick={() => setFilterOpen(true)}>
           {keptNote}
         </button>
