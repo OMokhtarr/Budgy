@@ -10,6 +10,26 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 18) — 2026-12-24
+
+**Release name:** `18 (1.0)`
+
+The Categories page fits the screen without scrolling (#87). No cloud change. Build with the same `.env.local` as
+build 17 (`VITE_PRO_GATE=test`).
+
+```
+<en-US>
+• The Categories page now fits your screen, so you see every category and account without scrolling
+• Less empty space under your balance at the top
+</en-US>
+<ar>
+• صفحة الفئات تناسب الآن شاشتك، فترى كل الفئات والحسابات من دون تمرير
+• مساحة فارغة أقل تحت رصيدك في الأعلى
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 17) — 2026-12-24
 
 **Release name:** `17 (1.0)`
