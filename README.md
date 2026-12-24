@@ -128,6 +128,7 @@ src/
     profile/       ProfilePage, AccountSyncSection
     data/          DataPage, useDataActions, BackupReminder
     menu/          AppMenu
+    update/        UpdatePrompt (asks Google Play for a newer version; Android only)
     onboarding/    TourProvider (welcome slides, What's new, page tours), SpotlightOverlay, tourCatalog
     sms/           SMS import (Android debug builds until its Play release; see docs/superpowers)
   shared/
