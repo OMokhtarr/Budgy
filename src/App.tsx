@@ -26,6 +26,7 @@ import AppMenu, { MENU_CONTENT_ID } from '@/features/menu/AppMenu';
 import { TourProvider } from '@/features/onboarding/TourProvider';
 import type { OnboardingState } from '@/features/onboarding/onboardingStore';
 import BackupReminder from '@/features/data/BackupReminder';
+import UpdatePrompt from '@/features/update/UpdatePrompt';
 import AutoScan from '@/features/sms/AutoScan';
 import BackToExit from '@/features/navigation/BackToExit';
 import NotesShortcut from '@/features/notes/NotesShortcut';
@@ -92,6 +93,7 @@ export default function App({ onboarding }: { onboarding: OnboardingState | null
         </IonTabs>
         </div>
         <BackupReminder />
+        <UpdatePrompt />
         <AutoScan />
         <AutoRecurring />
         <PhoneReminders />

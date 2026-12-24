@@ -10,11 +10,13 @@ import LockCover from './LockCover';
 interface AppLockValue {
   /** Whether this device can use the app lock (the Android app). */
   supported: boolean;
+  /** Whether the app shows, rather than the lock's cover. */
+  open: boolean;
   /** Asks the owner to unlock once, for turning the lock on or off in Settings. */
   confirm(): Promise<ConfirmResult>;
 }
 
-const UNSUPPORTED: AppLockValue = { supported: false, confirm: async () => 'cancelled' };
+const UNSUPPORTED: AppLockValue = { supported: false, open: true, confirm: async () => 'cancelled' };
 const AppLockContext = createContext<AppLockValue>(UNSUPPORTED);
 
 /** Above the overlays (100) and the menu (99), so back on the cover leaves the app instead of closing them. */
@@ -81,7 +83,7 @@ function NativeLock({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('ionBackButton', onBack);
   }, [view]);
 
-  const value = useMemo<AppLockValue>(() => ({ supported: true, confirm: controller.confirm }), [controller]);
+  const value = useMemo<AppLockValue>(() => ({ supported: true, open: view === 'open', confirm: controller.confirm }), [controller, view]);
 
   return (
     <AppLockContext.Provider value={value}>

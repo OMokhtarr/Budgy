@@ -756,6 +756,12 @@
       }
     }
   },
+  "update": {
+    "title": "Update available",
+    "message": "A new version of Budgy is ready on Google Play.",
+    "later": "Later",
+    "action": "Update"
+  },
   "reminder": {
     "never": "Your data is only on this phone. Back it up so you don't lose it.",
     "stale": "Your last backup is more than a month old."

@@ -197,6 +197,11 @@ Tick only these. Every other type stays unticked.
 - **Not collected:** location, contacts, photos and videos, files, messages (bank texts are read on the
   phone only; see [Data safety for bank texts](#data-safety-for-bank-texts)), health, web browsing, app
   performance (crash logs, diagnostics), and device or other IDs.
+- **To decide before the release with the update message:** Google says its in-app updates library collects
+  device metadata, the app version and the list of installed modules and asset packs, encrypted and not shared
+  with third parties, to see whether an update is available
+  ([source](https://developer.android.com/guide/playcore/in-app-updates#data-safety)). Whether that changes
+  an answer here is not settled.
 - **Purposes never ticked:** Analytics, Advertising or marketing, Personalization, Fraud prevention,
   Developer communications.
 
