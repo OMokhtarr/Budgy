@@ -302,29 +302,32 @@ ion-toolbar.b-toolbar {
 /* Rows stack from the top, so with few categories the empty space stays below the donut. */
 .b-page.b-catpage { padding: 8px 2px; }
 
-/* Kept tight so a full month of categories and accounts fits a phone screen without scrolling;
-   the 4px between columns keeps neighbouring names and amounts from running together. */
+/* useFitHeight sets --fit on the page, 1 or less, so all of it fits the screen without scrolling: every height
+   here is multiplied by it. The 4px between columns keeps neighbouring names and amounts from running together. */
 .b-catgrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 4px;
+  gap: calc(10px * var(--fit, 1)) 4px;
 }
 
-.b-catgrid .b-bubble { gap: 3px; }
+.b-catgrid .b-bubble { gap: calc(3px * var(--fit, 1)); }
 
 .b-catgrid .b-bubble__name {
-  font-size: 14px;
+  font-size: calc(14px * var(--fit, 1));
   font-weight: 400;
   color: var(--b-text);
 }
 
-.b-catgrid .b-bubble__ring { width: 64px; height: 64px; }
-.b-catgrid .b-bubble__icon { border-width: 2px; font-size: 26px; }
+.b-catgrid .b-bubble__ring { width: calc(64px * var(--fit, 1)); height: calc(64px * var(--fit, 1)); }
+.b-catgrid .b-bubble__icon { border-width: 2px; font-size: calc(26px * var(--fit, 1)); }
 
 .b-catgrid .b-bubble__amount {
   color: color-mix(in srgb, var(--c) 65%, var(--b-amount-grey));
-  font-size: 14px;
+  font-size: calc(14px * var(--fit, 1));
 }
+
+/* Its own height, so an amount that useFitWidth shrinks doesn't change the height of the page */
+.b-catgrid .b-bubble__line { line-height: calc(18px * var(--fit, 1)); }
 
 .b-catgrid .b-bubble--muted .b-bubble__amount { color: var(--b-muted); }
 
@@ -341,7 +344,7 @@ ion-toolbar.b-toolbar {
   grid-row: 2 / span 2;
   /* two rows of bubbles, so the donut sits the same whether or not there are bubbles beside it */
   min-width: 0;
-  min-height: 220px;
+  min-height: calc(220px * var(--fit, 1));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -352,6 +355,8 @@ ion-toolbar.b-toolbar {
   padding: 0;
   cursor: pointer;
 }
+
+.b-catgrid__center > div { zoom: var(--fit, 1); }
 
 .b-catgrid__center:active { transform: scale(0.98); }
 
@@ -452,7 +457,7 @@ ion-toolbar.b-toolbar {
    colour) and a little shorter (48px), centred in the same 64px so names and amounts line up */
 .b-bubble--square .b-bubble__ring { border-radius: 9px; }
 .b-bubble--square .b-bubble__icon { border-radius: 6px; }
-.b-catgrid .b-bubble--square .b-bubble__ring { height: 58px; margin: 3px 0; }
+.b-catgrid .b-bubble--square .b-bubble__ring { height: calc(58px * var(--fit, 1)); margin: calc(3px * var(--fit, 1)) 0; }
 
 .b-bubble--add .b-bubble__icon {
   background: transparent;
@@ -1382,7 +1387,9 @@ ion-searchbar.b-search {
 }
 
 .b-apphead__balance > span { font-size: 21px; font-weight: 500; }
-/* Under the bar: savings kept at the picked accounts are in the total */
+/* Under the bar: savings kept at the picked accounts are in the total. Ionic makes every toolbar at
+   least 56px tall; this one is only as tall as its line. */
+ion-toolbar.b-keptbar { --min-height: 0; }
 .b-keptnote {
   display: block;
   width: 100%;
