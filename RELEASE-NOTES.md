@@ -10,6 +10,24 @@ Before adding a section, raise `versionCode` (and `versionName` if it's a new ve
 
 ---
 
+## 1.0 (versionCode 17) — 2026-12-24
+
+**Release name:** `17 (1.0)`
+
+Budgy says when Google Play has a newer version (#85). Users first see the message when build 18 is out. No cloud
+change. Build with the same `.env.local` as build 16 (`VITE_PRO_GATE=test`).
+
+```
+<en-US>
+• Budgy now tells you when a new version is on Google Play. Tap Update to get it, or Later to be reminded the next day
+</en-US>
+<ar>
+• يخبرك Budgy الآن عندما يتوفر إصدار جديد على Google Play. اضغط "تحديث" للحصول عليه، أو "لاحقًا" ليذكّرك في اليوم التالي
+</ar>
+```
+
+---
+
 ## 1.0 (versionCode 16) — 2026-12-22
 
 **Release name:** `16 (1.0)`

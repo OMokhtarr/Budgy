@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { SlideDeck, type DeckSlide } from './SlideDeck';
 import type { Release } from './tourCatalog';
 
-/** One slide per new feature, oldest release first; "Show me" takes the user to it. */
+/** One slide per new feature, oldest release first; "Show me" takes the user to it, when it has a page. */
 export default function WhatsNew({
   releases,
   onDone,
@@ -15,12 +15,12 @@ export default function WhatsNew({
   const { t } = useTranslation();
 
   const slides: DeckSlide[] = releases.flatMap((r) =>
-    r.features.map((f) => ({
-      key: f.key,
-      art: f.art,
-      title: t(`onboarding.releases.${f.key}.title`),
-      body: t(`onboarding.releases.${f.key}.body`),
-      action: { label: t('onboarding.controls.showMe'), onClick: () => onShowMe(f.route) },
+    r.features.map(({ key, art, route }) => ({
+      key,
+      art,
+      title: t(`onboarding.releases.${key}.title`),
+      body: t(`onboarding.releases.${key}.body`),
+      action: route ? { label: t('onboarding.controls.showMe'), onClick: () => onShowMe(route) } : undefined,
     })),
   );
 

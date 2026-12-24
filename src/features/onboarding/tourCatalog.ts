@@ -73,10 +73,10 @@ export interface ReleaseFeature {
    */
   key: string;
   art: IllustrationId;
-  /** Where "Show me" navigates. */
-  route: string;
-  /** Played on arrival; must be in that page's tour list. */
-  tourId: TourId;
+  /** Where "Show me" navigates; the slide has no "Show me" when absent, for a feature with no page of its own. */
+  route?: string;
+  /** Played on arrival; must be in that page's tour list. Goes with `route`. */
+  tourId?: TourId;
   /** Where the feature exists, as Capacitor names platforms; everywhere when absent. */
   platforms?: string[];
 }
@@ -95,6 +95,7 @@ export const ALL_RELEASES: Release[] = [
   { features: [{ key: 'notes', art: 'log', route: '/notes', tourId: 'notes' }] },
   { features: [{ key: 'noteAccounts', art: 'wallet', route: '/notes', tourId: 'notes' }] },
   { features: [{ key: 'noteEdits', art: 'log', route: '/notes', tourId: 'notes' }] },
+  { features: [{ key: 'updatePrompt', art: 'brand', platforms: ['android'] }] },
 ];
 
 /**

@@ -34,7 +34,8 @@ function releaseProblems(releases: Release[], langs: unknown[] = [en, ar]): stri
   for (const f of releases.flatMap((r) => r.features)) {
     if (seen.has(f.key)) problems.push(`duplicate key ${f.key}`);
     seen.add(f.key);
-    if (!(f.tourId in TOURS)) problems.push(`unknown tour ${f.tourId}`);
+    if (!f.route !== !f.tourId) problems.push(`route and tour must go together ${f.key}`);
+    if (f.tourId && !(f.tourId in TOURS)) problems.push(`unknown tour ${f.tourId}`);
     for (const field of ['title', 'body']) {
       for (const lang of langs) {
         if (!get(lang, `onboarding.releases.${f.key}.${field}`)) problems.push(`no copy ${f.key}.${field}`);
@@ -79,6 +80,8 @@ describe('releases', () => {
     expect(releaseProblems([{ features: [f] }, { features: [f] }], [copy])).toContain('duplicate key x');
     expect(releaseProblems([{ features: [{ ...f, tourId: 'nope' as never }] }], [copy])).toContain('unknown tour nope');
     expect(releaseProblems([{ features: [f] }], [{}])).toContain('no copy x.title');
+    expect(releaseProblems([{ features: [{ key: 'x', art: 'brand' }] }], [copy])).toEqual([]);
+    expect(releaseProblems([{ features: [{ ...f, tourId: undefined }] }], [copy])).toContain('route and tour must go together x');
   });
   it('releasesForPlatform drops other platforms and empty releases', () => {
     const r = [{ features: [{ key: 'x', art: 'brand', route: '/sms', tourId: 'sms', platforms: ['android'] }] }] as Release[];

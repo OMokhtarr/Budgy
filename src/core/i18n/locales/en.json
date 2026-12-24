@@ -753,6 +753,10 @@
       "noteEdits": {
         "title": "Edit a saved line",
         "body": "Change a line you already saved, like \"uber 120\" to \"uber to work 150\", then tap Update. Its transaction changes too, with no second copy."
+      },
+      "updatePrompt": {
+        "title": "Know when there's an update",
+        "body": "When a new version of Budgy is on Google Play, the app tells you. Tap Update to get it, or Later to be reminded the next day."
       }
     }
   },
